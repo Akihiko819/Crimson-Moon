@@ -37,6 +37,12 @@ public final class Scheduler {
         }));
     }
 
+    /** Runs later even if the caster is gone. Used to clean up visual effects. */
+    static void later(MinecraftServer server, int ticks, Runnable action) {
+        bind(server);
+        TASKS.add(new Task(server.getTickCount() + ticks, action));
+    }
+
     public static void tick(MinecraftServer server) {
         bind(server);
         int now = server.getTickCount();

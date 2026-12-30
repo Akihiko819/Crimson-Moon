@@ -29,6 +29,8 @@ public final class CrimsonMoon {
             add("gekko_yari", 4, -2.7F, Abilities.YARI);
             add("shingetsu_scythe", 5, -2.9F, Abilities.SCYTHE);
             add("kaiki_maul", 8, -3.3F, Abilities.MAUL);
+            // hidden items that only exist to be drawn by the ability animations
+            for (String sprite : Vfx.SPRITES) ITEMS.put(sprite, new Item(new Item.Properties()));
         }
         return ITEMS;
     }
@@ -37,10 +39,15 @@ public final class CrimsonMoon {
         ITEMS.put(name, new CrimsonWeapon(damage, speed, abilities));
     }
 
+    static Item item(String name) {
+        return ITEMS.get(name);
+    }
+
     public static CreativeModeTab buildTab(CreativeModeTab.Builder builder) {
         return builder.title(Component.translatable("itemGroup." + MOD_ID))
                 .icon(() -> new ItemStack(ITEMS.get("amatsu_hizuki")))
-                .displayItems((parameters, output) -> ITEMS.values().forEach(output::accept))
+                .displayItems((parameters, output) -> ITEMS.values().stream()
+                        .filter(item -> item instanceof CrimsonWeapon).forEach(output::accept))
                 .build();
     }
 }

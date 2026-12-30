@@ -40,3 +40,7 @@ N = netherite ingot, R = redstone block, S = blaze rod, . = empty. Rows are top 
 | Spear | . . N | . S R | S . . |
 | Scythe | N N R | . S . | S . . |
 | Maul | N R N | N S N | . S . |
+
+## Better Combat
+Optional. With the Better Combat mod installed (Fabric or NeoForge), the weapons use its katana, dagger, spear, scythe and hammer attacks.
+Right-click still casts abilities.

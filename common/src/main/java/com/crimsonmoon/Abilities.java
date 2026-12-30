@@ -9,6 +9,8 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import org.joml.Quaternionf;
+
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -57,6 +59,12 @@ final class Abilities {
         Vec3 dir = p.getLookAngle();
         Vec3 side = Fx.flatLook(p).cross(new Vec3(0, 1, 0)).normalize();
         Set<UUID> hit = new HashSet<>();
+        float yaw = p.getYRot();
+        Vec3 flight = dir.scale(14);
+        Vfx.arc(p, start.add(dir), yaw, 0.2F, 3.5F);
+        Vfx.spawn(p, "fx_crescent", start.add(dir), Vfx.flat(yaw, 0.12F), 1, 0.6F, 13)
+                .to(2, 7, Vfx.flat(yaw, 0.12F), 6, 4, flight)
+                .to(9, 3, Vfx.flat(yaw, 0.12F), 7, 0.3F, flight.add(dir));
         for (int i = 1; i <= 14; i++) {
             Vec3 centre = start.add(dir.scale(i));
             Scheduler.after(p, i / 2, () -> {
@@ -90,6 +98,12 @@ final class Abilities {
             }
         }
         Fx.line(p, Fx.CRIMSON, from.add(0, 1, 0), to.add(0, 1, 0));
+        double length = to.distanceTo(from);
+        Vec3 middle = from.add(to).scale(0.5).add(0, 1, 0);
+        Vfx.cut(p, middle, dir, (float) length + 2, 1.8F, 14);
+        Vfx.cut(p, middle.add(0, 0.4, 0), dir.add(0, 0.12, 0).normalize(), (float) length, 0.6F, 11);
+        Vfx.flare(p, from.add(0, 1, 0), 2.5F);
+        Vfx.arc(p, to.add(0, 1, 0), p.getYRot(), -0.4F, 4);
         Fx.tryTeleport(p, to);
         Fx.sound(p, SoundEvents.ENDERMAN_TELEPORT, 1.5F);
         return true;
@@ -97,7 +111,11 @@ final class Abilities {
 
     /** Eight quick cuts on everything within 5 blocks. */
     private static boolean bloodMoonDance(ServerPlayer p) {
+        Vfx.circle(p, p.position(), 5, 36);
         for (int i = 0; i < 8; i++) {
+            int step = i;
+            Scheduler.after(p, i * 4 + 1, () -> Vfx.arc(p, p.position().add(0, 0.7 + (step % 3) * 0.35, 0),
+                    p.getYRot() + step * 137, (step % 2 == 0 ? 0.35F : -0.35F), 7));
             Scheduler.after(p, i * 4, () -> {
                 Fx.ring(p, Fx.CRIMSON, p.position().add(0, 0.8, 0), 3);
                 Fx.burst(p, ParticleTypes.SWEEP_ATTACK, p.position().add(0, 1, 0), 3, 1.6);
@@ -110,6 +128,9 @@ final class Abilities {
 
     /** Darkness falls: enemies within 8 blocks are blinded and withered. */
     private static boolean lunarEclipse(ServerPlayer p) {
+        Vfx.circle(p, p.position(), 8, 50);
+        Vfx.moon(p, p.position().add(0, 6, 0), p.getYRot(), 5, 44);
+        Vfx.shockwave(p, p.position(), 8, 12);
         for (LivingEntity e : Fx.around(p, p.position(), 8)) {
             Fx.effect(e, MobEffects.BLINDNESS, 100, 0);
             Fx.effect(e, MobEffects.WITHER, 120, 1);
@@ -132,6 +153,14 @@ final class Abilities {
         if (targets.isEmpty()) return noTarget(p);
         Fx.effect(p, MobEffects.DAMAGE_RESISTANCE, 90, 4);
         Fx.softLanding(p, 90);
+        float yaw = p.getYRot();
+        Vec3 ahead = Fx.flatLook(p);
+        Vfx.circle(p, home, 9, 90);
+        Vfx.moon(p, home.add(ahead.scale(14)).add(0, 9, 0), yaw, 11, 96);
+        for (int t = 0; t < 12; t += 3) {
+            float roll = t * 0.5F;
+            Scheduler.after(p, t + 1, () -> Vfx.arc(p, home.add(0, 1, 0), yaw + roll * 90, roll * 0.3F, 3));
+        }
 
         // Caught enemies are held in place until the blade is sheathed.
         for (int t = 0; t < 72; t++) {
@@ -158,6 +187,8 @@ final class Abilities {
                 Vec3 from = home.add(offset).add(0, 1, 0);
                 Vec3 to = home.subtract(offset).add(0, 1, 0);
                 slash(p, from, to);
+                Vfx.cut(p, home.add(0, 1.2, 0), to.subtract(from).normalize(), 16, 2.2F, 14);
+                Vfx.arc(p, home.add(0, 1, 0), (float) (angle * 180 / Math.PI), 0.25F, 9);
                 Fx.tryTeleport(p, home.subtract(offset.scale(0.6)));
                 Fx.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.6F);
                 targets.stream().filter(LivingEntity::isAlive).forEach(e -> Fx.hurt(p, e, 2));
@@ -171,6 +202,7 @@ final class Abilities {
                 Vec3 middle = centre.add(randomDirection(p).scale(p.getRandom().nextDouble() * 5));
                 Vec3 half = randomDirection(p).scale(3 + p.getRandom().nextDouble() * 4);
                 slash(p, middle.subtract(half), middle.add(half));
+                Vfx.cut(p, middle, half.normalize(), (float) half.length() * 2.4F, 0.9F, 44 - p.getRandom().nextInt(10));
                 Fx.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.4F + p.getRandom().nextFloat() * 0.6F);
             });
         }
@@ -183,6 +215,11 @@ final class Abilities {
         Scheduler.after(p, 80, () -> {
             Fx.burst(p, ParticleTypes.FLASH, centre, 1, 0);
             Fx.sound(p, SoundEvents.LIGHTNING_BOLT_THUNDER, 1.8F);
+            Vfx.shockwave(p, home, 12, 8);
+            Vfx.cut(p, centre, new Vec3(1, 0.45, 0).normalize(), 26, 3.5F, 16);
+            Vfx.cut(p, centre, new Vec3(-0.3, 0.4, 1).normalize(), 26, 3.5F, 16);
+            targets.stream().filter(LivingEntity::isAlive)
+                    .forEach(e -> Vfx.flare(p, e.getBoundingBox().getCenter(), 6));
             for (LivingEntity e : targets) {
                 if (!e.isAlive()) continue;
                 Vec3 body = e.getBoundingBox().getCenter();
@@ -215,6 +252,10 @@ final class Abilities {
         Fx.burst(p, ParticleTypes.LARGE_SMOKE, p.position().add(0, 1, 0), 20, 0.4);
         if (!Fx.tryTeleport(p, behind) && !Fx.tryTeleport(p, target.position())) return false;
         Fx.hurt(p, target, 9);
+        Vec3 body = target.getBoundingBox().getCenter();
+        Vfx.cut(p, body, new Vec3(1, 1, 0.2).normalize(), 4.5F, 0.9F, 11);
+        Vfx.cut(p, body, new Vec3(-1, 1, -0.2).normalize(), 4.5F, 0.9F, 11);
+        Vfx.flare(p, body, 2.5F);
         Fx.sound(p, SoundEvents.ENDERMAN_TELEPORT, 1.8F);
         return true;
     }
@@ -226,6 +267,10 @@ final class Abilities {
         for (int i = -2; i <= 2; i++) {
             Vec3 dir = p.getLookAngle().yRot((float) Math.toRadians(i * 14));
             Fx.line(p, Fx.MOONLIGHT, eye.add(dir), eye.add(dir.scale(10)));
+            float yaw = p.getYRot() + i * 14;
+            Vfx.spawn(p, "fx_crescent", eye.add(dir), Vfx.flat(yaw, i * 0.25F), 0.4F, 0.4F, 10)
+                    .to(2, 6, Vfx.flat(yaw, i * 0.25F), 2.2F, 1.8F, dir.scale(9))
+                    .to(8, 2, Vfx.flat(yaw, i * 0.25F), 2.6F, 0.1F, dir.scale(10));
             for (int d = 1; d <= 10; d++) {
                 for (LivingEntity e : Fx.around(p, eye.add(dir.scale(d)).add(0, -1, 0), 1.4)) {
                     if (hit.add(e.getUUID())) Fx.hurt(p, e, 6);
@@ -237,6 +282,8 @@ final class Abilities {
     }
 
     private static boolean nightVeil(ServerPlayer p) {
+        Vfx.circle(p, p.position(), 2.2F, 30);
+        for (int i = 0; i < 3; i++) Vfx.arc(p, p.position().add(0, 0.4 + i * 0.6, 0), p.getYRot() + i * 120, 0, 3);
         Fx.effect(p, MobEffects.INVISIBILITY, 160, 0);
         Fx.effect(p, MobEffects.MOVEMENT_SPEED, 160, 1);
         Fx.effect(p, MobEffects.JUMP, 160, 1);
@@ -251,6 +298,8 @@ final class Abilities {
         if (target == null) return noTarget(p);
         Fx.effect(target, MobEffects.GLOWING, 120, 0);
         Fx.effect(target, MobEffects.WEAKNESS, 120, 0);
+        Vfx.circle(p, target.position(), 1.6F, 30);
+        Vfx.flare(p, target.getBoundingBox().getCenter().add(0, 1.2, 0), 2);
         for (int i = 1; i <= 5; i++) {
             Scheduler.after(p, i * 20, () -> {
                 if (!target.isAlive()) return;
@@ -262,6 +311,9 @@ final class Abilities {
             if (!target.isAlive()) return;
             Fx.burst(p, ParticleTypes.EXPLOSION, target.getBoundingBox().getCenter(), 3, 0.4);
             Fx.hurt(p, target, 8);
+            Vec3 body = target.getBoundingBox().getCenter();
+            Vfx.flare(p, body, 5);
+            Vfx.shockwave(p, target.position(), 3, 6);
         });
         Fx.sound(p, SoundEvents.EVOKER_CAST_SPELL, 1.6F);
         return true;
@@ -273,6 +325,8 @@ final class Abilities {
         if (targets.isEmpty()) return noTarget(p);
         Fx.effect(p, MobEffects.DAMAGE_RESISTANCE, targets.size() * 5 + 20, 2);
         Vec3 home = p.position();
+        Vfx.circle(p, home, 12, targets.size() * 5 + 28);
+        Vfx.moon(p, home.add(0, 8, 0), p.getYRot(), 6, targets.size() * 5 + 30);
         for (int i = 0; i < targets.size(); i++) {
             LivingEntity e = targets.get(i);
             Scheduler.after(p, i * 5, () -> {
@@ -280,10 +334,19 @@ final class Abilities {
                 Fx.line(p, Fx.CRIMSON, p.position().add(0, 1, 0), e.getBoundingBox().getCenter());
                 Fx.tryTeleport(p, e.position());
                 Fx.hurt(p, e, 8);
+                Vec3 body = e.getBoundingBox().getCenter();
+                Vfx.cut(p, body, randomDirection(p), 7, 1.2F, 24);
+                Vfx.cut(p, body, randomDirection(p), 7, 1.2F, 24);
+                Vfx.arc(p, body, p.getRandom().nextFloat() * 360, 0.7F, 3.5F);
                 Fx.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.5F);
             });
         }
         Scheduler.after(p, targets.size() * 5, () -> Fx.tryTeleport(p, home));
+        Scheduler.after(p, targets.size() * 5 + 6, () -> {
+            Vfx.shockwave(p, home, 12, 8);
+            targets.forEach(e -> Vfx.flare(p, e.getBoundingBox().getCenter(), 4));
+            Fx.sound(p, SoundEvents.LIGHTNING_BOLT_THUNDER, 1.9F);
+        });
         return true;
     }
 
@@ -296,6 +359,11 @@ final class Abilities {
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
         Vec3 end = wall.getLocation();
         Fx.line(p, ParticleTypes.END_ROD, eye.add(p.getLookAngle()), end);
+        Vec3 beam = end.subtract(eye);
+        Vec3 middle = eye.add(beam.scale(0.5)).add(0, -0.25, 0);
+        Vfx.cut(p, middle, beam.normalize(), (float) beam.length(), 1.6F, 14);
+        Vfx.flare(p, eye.add(p.getLookAngle().scale(1.5)), 1.5F);
+        Vfx.flare(p, end, 3.5F);
         for (LivingEntity e : Fx.around(p, p.position(), 26)) {
             if (e.getBoundingBox().inflate(0.4).clip(eye, end).isPresent()) Fx.hurt(p, e, 12);
         }
@@ -310,12 +378,19 @@ final class Abilities {
             Fx.push(e, new Vec3(0, 1.1, 0));
         }
         Fx.ring(p, Fx.CRIMSON, centre, 3.5);
+        Vfx.shockwave(p, centre, 3.5F, 6);
+        for (int i = 0; i < 6; i++) {
+            double a = i * Math.PI / 3;
+            Vfx.cut(p, centre.add(Math.cos(a) * 2, 2, Math.sin(a) * 2), new Vec3(0, 1, 0), 4.5F, 0.7F, 12);
+        }
         Fx.burst(p, Fx.MOONLIGHT, centre.add(0, 1.5, 0), 40, 1.2);
         Fx.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.5F);
         return true;
     }
 
     private static boolean moonVault(ServerPlayer p) {
+        Vfx.shockwave(p, p.position(), 3, 6);
+        Vfx.arc(p, p.position().add(0, 0.3, 0), p.getYRot(), 0, 4);
         Vec3 dir = Fx.flatLook(p);
         Fx.push(p, new Vec3(dir.x * 1.5, 0.9, dir.z * 1.5));
         Fx.softLanding(p, 80);
@@ -328,12 +403,17 @@ final class Abilities {
     private static boolean spearRain(ServerPlayer p) {
         HitResult look = p.pick(24, 1.0F, false);
         Vec3 centre = look.getLocation();
+        Vfx.circle(p, centre, 6, 56);
+        Vfx.moon(p, centre.add(0, 11, 0), p.getYRot(), 5, 56);
         for (int i = 0; i < 12; i++) {
             double a = i * 2.4;
             double r = 0.4 * i;
             Vec3 spot = centre.add(Math.cos(a) * r, 0, Math.sin(a) * r);
             Scheduler.after(p, 5 + i * 3, () -> {
                 Fx.line(p, Fx.CRIMSON, spot.add(0, 8, 0), spot);
+                Vfx.cut(p, spot.add(0, 4, 0), new Vec3(0, -1, 0), 8, 1.1F, 12);
+                Vfx.shockwave(p, spot, 2.2F, 5);
+                Vfx.flare(p, spot.add(0, 0.5, 0), 2);
                 Fx.burst(p, ParticleTypes.EXPLOSION, spot, 1, 0);
                 Fx.around(p, spot, 2.2).forEach(e -> Fx.hurt(p, e, 7));
             });
@@ -343,9 +423,13 @@ final class Abilities {
     }
 
     private static boolean tidalPull(ServerPlayer p) {
+        Vfx.spawn(p, "fx_ring", p.position().add(0, 0.2, 0), Vfx.spin(0), 20, 20, 12)
+                .to(2, 8, Vfx.spin(0), 0.5F, 0.5F, Vec3.ZERO);
         List<LivingEntity> targets = Fx.around(p, p.position(), 10);
         if (targets.isEmpty()) return noTarget(p);
         for (LivingEntity e : targets) {
+            Vec3 gap = e.getBoundingBox().getCenter().subtract(p.position().add(0, 1, 0));
+            if (gap.lengthSqr() > 0.5) Vfx.cut(p, p.position().add(0, 1, 0).add(gap.scale(0.5)), gap.normalize(), (float) gap.length(), 0.5F, 12);
             Vec3 pull = p.position().subtract(e.position()).scale(0.18);
             Fx.line(p, Fx.MOONLIGHT, e.getBoundingBox().getCenter(), p.position().add(0, 1, 0));
             Fx.push(e, new Vec3(pull.x, 0.35, pull.z));
@@ -359,6 +443,8 @@ final class Abilities {
 
     /** A full circle cut that heals you for each enemy reaped. */
     private static boolean harvestSweep(ServerPlayer p) {
+        for (int i = 0; i < 3; i++) Vfx.arc(p, p.position().add(0, 0.6 + i * 0.3, 0), p.getYRot() + i * 120, (i - 1) * 0.18F, 10);
+        Vfx.shockwave(p, p.position(), 5, 6);
         List<LivingEntity> targets = Fx.around(p, p.position(), 5);
         targets.forEach(e -> Fx.hurt(p, e, 10));
         p.heal(Math.min(10, targets.size() * 2));
@@ -377,6 +463,9 @@ final class Abilities {
                 Fx.line(p, Fx.CRIMSON, target.getBoundingBox().getCenter(), p.position().add(0, 1, 0));
                 Fx.burst(p, ParticleTypes.SOUL, target.getBoundingBox().getCenter(), 5, 0.3);
                 Fx.hurt(p, target, 3);
+                Vec3 gap = target.getBoundingBox().getCenter().subtract(p.position().add(0, 1, 0));
+                if (gap.lengthSqr() > 0.5) Vfx.cut(p, p.position().add(0, 1, 0).add(gap.scale(0.5)), gap.normalize(), (float) gap.length(), 0.7F, 10);
+                Vfx.flare(p, target.getBoundingBox().getCenter(), 1.5F);
                 p.heal(1.5F);
             });
         }
@@ -391,6 +480,7 @@ final class Abilities {
             Fx.effect(e, MobEffects.MOVEMENT_SLOWDOWN, 100, 6);
             Fx.effect(e, MobEffects.WITHER, 100, 0);
             Fx.ring(p, ParticleTypes.SOUL, e.position(), 0.8);
+            Vfx.circle(p, e.position(), 1.3F, 90);
         }
         Fx.sound(p, SoundEvents.WITHER_SHOOT, 0.5F);
         return true;
@@ -400,6 +490,9 @@ final class Abilities {
     private static boolean bloodPact(ServerPlayer p) {
         if (p.getHealth() <= 6) return false;
         if (!p.isCreative()) p.setHealth(p.getHealth() - 4);
+        Vfx.circle(p, p.position(), 2.5F, 36);
+        Vfx.moon(p, p.position().add(0, 3.4, 0), p.getYRot(), 1.8F, 34);
+        Vfx.flare(p, p.position().add(0, 1, 0), 3.5F);
         Fx.effect(p, MobEffects.DAMAGE_BOOST, 300, 1);
         Fx.effect(p, MobEffects.MOVEMENT_SPEED, 300, 1);
         Fx.burst(p, Fx.BLOOD, p.position().add(0, 1, 0), 60, 0.6);
@@ -411,6 +504,22 @@ final class Abilities {
     private static boolean crimsonRequiem(ServerPlayer p) {
         Vec3 centre = p.position();
         Set<UUID> hit = new HashSet<>();
+        Vfx.circle(p, centre, 10, 44);
+        Vfx.moon(p, centre.add(0, 9, 0), p.getYRot(), 8, 44);
+        Vfx.shockwave(p, centre, 10, 20);
+        Scheduler.after(p, 8, () -> Vfx.shockwave(p, centre.add(0, 0.8, 0), 9, 14));
+        for (int i = 0; i < 10; i++) {
+            int step = i;
+            Scheduler.after(p, i * 2 + 1, () -> {
+                double a = step * 1.3;
+                double r = 2 + step * 0.8;
+                Vfx.arc(p, centre.add(Math.cos(a) * r, 1, Math.sin(a) * r), (float) (step * 75), 0.5F, 6);
+            });
+        }
+        Scheduler.after(p, 22, () -> {
+            Vfx.flare(p, centre.add(0, 1.5, 0), 12);
+            Fx.sound(p, SoundEvents.LIGHTNING_BOLT_THUNDER, 1.4F);
+        });
         for (int r = 1; r <= 10; r++) {
             int radius = r;
             Scheduler.after(p, r * 2, () -> {
@@ -436,6 +545,9 @@ final class Abilities {
         }
         Fx.ring(p, Fx.CRIMSON, centre, 2);
         Fx.ring(p, Fx.BLOOD, centre, 4.5);
+        Vfx.shockwave(p, centre, 4.5F, 5);
+        Vfx.circle(p, centre, 3, 24);
+        Vfx.flare(p, centre.add(0, 0.5, 0), 5);
         Fx.burst(p, ParticleTypes.EXPLOSION, centre, 6, 1.5);
         Fx.sound(p, SoundEvents.ANVIL_LAND, 0.6F);
         return true;
@@ -444,7 +556,10 @@ final class Abilities {
     /** A dark moon that drags enemies in, then collapses. */
     private static boolean gravityWell(ServerPlayer p) {
         Vec3 centre = p.pick(14, 1.0F, false).getLocation().add(0, 1, 0);
+        Vfx.moon(p, centre, p.getYRot(), 2.5F, 66);
         for (int i = 0; i < 12; i++) {
+            Scheduler.after(p, i * 5 + 1, () -> Vfx.spawn(p, "fx_ring", centre, Vfx.spin(0), 14, 14, 9)
+                    .to(2, 6, Vfx.spin(1.5F), 0.3F, 0.3F, Vec3.ZERO));
             Scheduler.after(p, i * 5, () -> {
                 Fx.burst(p, Fx.BLOOD, centre, 30, 0.5);
                 Fx.ring(p, Fx.CRIMSON, centre, 2);
@@ -452,6 +567,8 @@ final class Abilities {
             });
         }
         Scheduler.after(p, 62, () -> {
+            Vfx.shockwave(p, centre.add(0, -0.8, 0), 6, 7);
+            Vfx.flare(p, centre, 7);
             Fx.burst(p, ParticleTypes.EXPLOSION_EMITTER, centre, 1, 0);
             Fx.around(p, centre, 4).forEach(e -> Fx.hurt(p, e, 10));
         });
@@ -467,6 +584,8 @@ final class Abilities {
         for (int i = 2; i <= 14; i += 2) {
             Vec3 spot = start.add(dir.scale(i));
             Scheduler.after(p, i, () -> {
+                Vfx.shockwave(p, spot, 2.2F, 5);
+                Vfx.cut(p, spot.add(0, 1.6, 0), new Vec3(0, 1, 0), 3.8F, 1.3F, 12);
                 Fx.burst(p, ParticleTypes.EXPLOSION, spot, 2, 0.6);
                 Fx.burst(p, Fx.CRIMSON, spot.add(0, 1, 0), 30, 0.7);
                 for (LivingEntity e : Fx.around(p, spot, 2.2)) {
@@ -481,6 +600,14 @@ final class Abilities {
     }
 
     private static boolean lunarAegis(ServerPlayer p) {
+        Vfx.circle(p, p.position(), 2.5F, 40);
+        for (int i = 0; i < 4; i++) {
+            float yaw = i * 90;
+            Vfx.spawn(p, "fx_crescent", p.position().add(0, 1, 0), Vfx.upright(yaw, 0), 0.2F, 0.2F, 36)
+                    .to(2, 8, Vfx.upright(yaw + 90, 0), 2.6F, 2.6F, Vec3.ZERO)
+                    .to(12, 16, Vfx.upright(yaw + 270, 0), 2.6F, 2.6F, Vec3.ZERO)
+                    .to(28, 6, Vfx.upright(yaw + 360, 0), 0.1F, 0.1F, Vec3.ZERO);
+        }
         Fx.effect(p, MobEffects.ABSORPTION, 400, 3);
         Fx.effect(p, MobEffects.DAMAGE_RESISTANCE, 200, 1);
         Fx.effect(p, MobEffects.FIRE_RESISTANCE, 400, 0);
@@ -492,6 +619,10 @@ final class Abilities {
     /** A moon gathers overhead for two seconds, then falls. */
     private static boolean totalEclipse(ServerPlayer p) {
         Vec3 centre = p.position();
+        Vfx.circle(p, centre, 10, 56);
+        Vec3 ahead = Fx.flatLook(p);
+        Vfx.moon(p, centre.add(ahead.scale(5)).add(0, 14, 0), p.getYRot(), 12, 54)
+                .to(32, 10, Vfx.upright(p.getYRot(), 0), 8, 8, ahead.scale(-5).add(0, -13, 0));
         for (int i = 0; i < 20; i++) {
             double size = 0.3 + i * 0.1;
             Scheduler.after(p, i * 2, () -> {
@@ -503,6 +634,13 @@ final class Abilities {
             Fx.burst(p, ParticleTypes.FLASH, centre.add(0, 2, 0), 1, 0);
             Fx.burst(p, ParticleTypes.EXPLOSION_EMITTER, centre, 5, 4);
             Fx.sound(p, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.6F);
+            Vfx.shockwave(p, centre, 10, 8);
+            Vfx.shockwave(p, centre.add(0, 1, 0), 7, 12);
+            Vfx.flare(p, centre.add(0, 2, 0), 16);
+            for (int i = 0; i < 8; i++) {
+                double a = i * Math.PI / 4;
+                Vfx.cut(p, centre.add(Math.cos(a) * 6, 4, Math.sin(a) * 6), new Vec3(0, 1, 0), 10, 1.8F, 18);
+            }
             for (LivingEntity e : Fx.around(p, centre, 10)) {
                 Fx.hurt(p, e, 30);
                 e.igniteForSeconds(5);

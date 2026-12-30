@@ -97,6 +97,7 @@ class Weapon:
         lam = n @ light
         col = col * (.55 + .62*np.clip(lam, 0, 1))[..., None] + (np.clip(lam, 0, 1)**14 * 70 * gloss)[..., None]
         col = np.clip(col, 0, 255).astype(np.uint8)
+        walls = {0, layers//2} if H > PPU*1.5 and layers > 1 else set()
         for k in range(layers):
             z = depth/2 * (k+1) / layers
             cut = mask & (dist >= bevel * (1 - math.sqrt(1 - (k/layers)**2)))
@@ -110,6 +111,24 @@ class Weapon:
                 self.els.append({'from': [xa, ya, zc - z], 'to': [xb, yb, zc + z], 'faces': {'south': uv, 'north': flip()}})
             else:  # flat plate facing up and down: polygon y is the z axis, zc is the height
                 self.els.append({'from': [xa, zc - z, 16 - yb], 'to': [xb, zc + z, 16 - ya], 'faces': {'up': uv, 'down': [uv[0], uv[3], uv[2], uv[1], uv[4]]}})
+            if k in walls:
+                self.walls(cut, uv, (a, b), (u0, v1), z, zc, plane)
+
+    def walls(self, cut, uv, crop, origin, z, zc, plane, step=4):
+        """Thin boxes just inside the outline; their sides reuse the outline's own pixels."""
+        a, b = crop; u0, v1 = origin; k = 16 / SIZE
+        for row in range(b, cut.shape[0], step):
+            solid = cut[row:row+step].all(axis=0)
+            edges = np.flatnonzero(np.diff(np.r_[0, solid.astype(np.int8), 0]))
+            for c0, c1 in zip(edges[::2], edges[1::2]):
+                rows = min(step, cut.shape[0] - row)
+                px = lambda c: [round(uv[0] + (c-a)*k, 4), round(uv[1] + (row-b)*k, 4), round(uv[0] + (c-a+1)*k, 4), round(uv[1] + (row-b+rows)*k, 4), uv[4]]
+                strip = [round(uv[0] + (c0-a)*k, 4), round(uv[1] + (row-b)*k, 4), round(uv[0] + (c1-a)*k, 4), round(uv[1] + (row-b+1)*k, 4), uv[4]]
+                xa, xb, ya, yb = u0 + c0/PPU, u0 + c1/PPU, v1 - (row+rows)/PPU, v1 - row/PPU
+                if plane == 'xy':
+                    self.els.append({'from': [xa, ya, zc - z], 'to': [xb, yb, zc + z], 'faces': {'west': px(c0), 'east': px(c1-1), 'up': strip, 'down': strip}})
+                else:
+                    self.els.append({'from': [xa, zc - z, 16 - yb], 'to': [xb, zc + z, 16 - ya], 'faces': {'west': px(c0), 'east': px(c1-1), 'north': strip, 'south': strip}})
 
     def face(self, w, h, mat, style, y0, light):
         if style in ('metal', 'plain'): y0 = round(y0/6)*6  # lets similar faces share texture space
@@ -415,6 +434,52 @@ def model(wid, o, gy, s):
     textures['particle'] = textures['p0']
     return {'credit': 'Crimson Moon mod', 'gui_light': 'front', 'textures': textures, 'elements': els, 'display': display}
 
+def sprites():
+    """Glowing flat textures used by the ability animations."""
+    N = 256
+    X, Y = np.meshgrid(np.linspace(-1, 1, N), np.linspace(1, -1, N))
+    R = np.hypot(X, Y); A = np.arctan2(Y, X)
+    glow = lambda d, w: np.exp(-(d/w)**2)
+    def paint(alpha, heat):
+        alpha = np.clip(alpha, 0, 1); heat = np.clip(heat, 0, 1)[..., None]
+        col = np.array((150, 0, 30)) + (np.array((255, 40, 50)) - np.array((150, 0, 30)))*np.clip(heat*2, 0, 1)
+        col = col + (np.array((255, 238, 232)) - col)*np.clip(heat*2 - 1, 0, 1)
+        return Image.fromarray(np.dstack([col, alpha*255]).astype(np.uint8))
+    out = {}
+    # crescent: the gap between two offset circles, pointed at both ends
+    outer = R - .95; inner = np.hypot(X, Y + .34) - .93
+    body = np.clip(-outer*40, 0, 1) * np.clip(inner*40, 0, 1)
+    rim = glow(outer, .05) * np.clip((Y + .1)*3, 0, 1)
+    out['fx_crescent'] = paint(np.maximum(body*.92, glow(outer, .06)*np.clip(Y*3, 0, 1)*.6), np.maximum(rim, body*np.clip(1 + outer*4, 0, 1)*.7))
+    taper = np.clip(1 - X**2, 0, 1)**1.5
+    out['fx_streak'] = paint(glow(Y, .16*taper + 1e-3)*(taper > .001), glow(Y, .05*taper + 1e-3))
+    rng = np.random.default_rng(5)
+    noise = ndimage.gaussian_filter(rng.standard_normal((N, N)), 7); noise /= np.abs(noise).max()
+    disc = np.clip((.72 - R)*60, 0, 1)
+    out['fx_moon'] = paint(np.maximum(disc, glow(R - .72, .14)*.6), disc*(.55 + .35*noise + .25*glow(R - .66, .08)) + (1-disc)*.3)
+    circle = glow(R - .93, .012) + glow(R - .82, .008) + glow(R - .45, .01) + glow(R - .38, .006)
+    circle += glow(np.abs(((A*24/math.tau) % 1) - .5), .07) * ((R > .83) & (R < .92))
+    for turn in (0, math.pi/4):
+        square = np.maximum(np.abs(X*math.cos(turn) - Y*math.sin(turn)), np.abs(X*math.sin(turn) + Y*math.cos(turn)))
+        circle += glow(square - .58, .008)
+    for i in range(8):
+        cx, cy = .66*math.cos(i*math.tau/8), .66*math.sin(i*math.tau/8)
+        circle += ((np.hypot(X-cx, Y-cy) < .07) & (np.hypot(X-cx-.03, Y-cy-.015) > .06)).astype(float)
+    out['fx_circle'] = paint(circle, circle*.6)
+    out['fx_ring'] = paint(glow(R - .86, .07) + glow(R - .7, .14)*.35, glow(R - .88, .025))
+    spikes = np.abs(np.cos(A*6))**18 + .6*np.abs(np.sin(A*6))**40
+    burst = glow(R, .22) + spikes*np.clip(1 - R, 0, 1)**1.3
+    out['fx_burst'] = paint(burst, glow(R, .2) + spikes*glow(R, .35))
+    for name, img in out.items():
+        img.save(f'{ASSETS}/textures/item/{name}.png', optimize=True)
+        tex = f'crimsonmoon:item/{name}'
+        dump(f'{ASSETS}/models/item/{name}.json', {'textures': {'t': tex, 'particle': tex}, 'elements': [
+            {'from': [0, 0, 8], 'to': [16, 16, 8], 'shade': False, 'faces': {'south': {'uv': [0, 0, 16, 16], 'texture': '#t'}, 'north': {'uv': [16, 0, 0, 16], 'texture': '#t'}}}]})
+
+def better_combat():
+    for wid, preset in zip(WEAPONS, ('katana', 'dagger', 'spear', 'scythe', 'hammer')):
+        dump(f'{DATA}/crimsonmoon/weapon_attributes/{wid}.json', {'parent': f'bettercombat:{preset}'})
+
 def main():
     os.makedirs(f'{ASSETS}/textures/item', exist_ok=True)
     lang = {'itemGroup.crimsonmoon': 'Crimson Moon', 'crimsonmoon.selected': 'Ability: %s',
@@ -430,6 +495,7 @@ def main():
         dump(f'{DATA}/crimsonmoon/recipe/{wid}.json', {'type': 'minecraft:crafting_shaped', 'category': 'equipment', 'pattern': pattern,
              'key': {k: {'item': v} for k, v in keys.items() if any(k in row for row in pattern)}, 'result': {'id': f'crimsonmoon:{wid}', 'count': 1}})
         print(wid, len(o.els), 'elements,', len(o.pages), 'texture pages')
+    sprites(); better_combat()
     dump(f'{ASSETS}/lang/en_us.json', lang)
     dump(f'{DATA}/minecraft/tags/item/swords.json', {'values': [f'crimsonmoon:{w}' for w in WEAPONS]})
 
