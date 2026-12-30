@@ -388,11 +388,11 @@ WEAPONS = {  # id: (builder, display name, hand scale, recipe key material)
     'kaiki_maul': (maul, 'Kaiki War Maul', .72, ['NRN', 'NSN', ' S ']),
 }
 ABILITIES = {
-    'amatsu_hizuki': [('moon_severance', 'Crimson Moon Severance'), ('crescent_slash', 'Crescent Slash'), ('moonstep', 'Moonstep'), ('blood_moon_dance', 'Blood Moon Dance'), ('lunar_eclipse', 'Lunar Eclipse')],
-    'tsukikage_tanto': [('shadow_step', 'Shadow Step'), ('fan_of_moons', 'Fan of Moons'), ('night_veil', 'Night Veil'), ('blood_mark', 'Blood Mark'), ('phantom_waltz', 'Phantom Waltz')],
-    'gekko_yari': [('moon_ray', 'Moon Ray'), ('rising_tide', 'Rising Tide'), ('moon_vault', 'Moon Vault'), ('spear_rain', 'Spear Rain'), ('tidal_pull', 'Tidal Pull')],
-    'shingetsu_scythe': [('harvest_sweep', 'Harvest Sweep'), ('soul_siphon', 'Soul Siphon'), ('grave_bind', 'Grave Bind'), ('blood_pact', 'Blood Pact'), ('crimson_requiem', 'Crimson Requiem')],
-    'kaiki_maul': [('meteor_slam', 'Meteor Slam'), ('gravity_well', 'Gravity Well'), ('moonquake', 'Moonquake'), ('lunar_aegis', 'Lunar Aegis'), ('total_eclipse', 'Total Eclipse')],
+    'amatsu_hizuki': [('moon_severance', 'Crimson Moon Severance'), ('mirage_counter', 'Mirage Counter'), ('phantom_blades', 'Phantom Blades'), ('echo_draw', 'Echo Draw'), ('horizon_cleave', 'Horizon Cleave')],
+    'tsukikage_tanto': [('phantom_waltz', 'Phantom Waltz'), ('ricochet_fang', 'Ricochet Fang'), ('lotus_of_knives', 'Lotus of Knives'), ('shadow_anchor', 'Shadow Anchor'), ('execution', 'Night Execution')],
+    'gekko_yari': [('spear_rain', 'Spear Rain'), ('moon_javelin', 'Moon Javelin'), ('dragoon_dive', 'Dragoon Dive'), ('spear_cyclone', 'Spear Cyclone'), ('impaling_path', 'Impaling Path')],
+    'shingetsu_scythe': [('crimson_requiem', 'Crimson Requiem'), ('reaping_orbit', 'Reaping Orbit'), ('soul_chains', 'Soul Chains'), ('wraith_walk', 'Wraith Walk'), ('guillotine', 'Guillotine')],
+    'kaiki_maul': [('total_eclipse', 'Total Eclipse'), ('titan_swing', 'Titan Swing'), ('orbiting_moons', 'Orbiting Moons'), ('gravity_reversal', 'Gravity Reversal'), ('lunar_bastion', 'Lunar Bastion')],
 }
 
 # ---------- model + display transforms ----------
@@ -434,6 +434,47 @@ def model(wid, o, gy, s):
     textures['particle'] = textures['p0']
     return {'credit': 'Crimson Moon mod', 'gui_light': 'front', 'textures': textures, 'elements': els, 'display': display}
 
+def moon_model(bands=40, radius=8.0):
+    """A real sphere: stacked 16-sided bands with a cratered surface wrapped around it."""
+    W, H = 512, 256
+    rng = np.random.default_rng(11)
+    lon, lat = np.meshgrid((np.arange(W)+.5)/W*math.tau, (np.arange(H)+.5)/H*math.pi)
+    point = np.stack([np.sin(lat)*np.cos(lon), np.cos(lat), np.sin(lat)*np.sin(lon)], -1)
+    tone = ndimage.zoom(rng.standard_normal((16, 32)), 16, order=3, mode='wrap')*.16 + ndimage.zoom(rng.standard_normal((64, 128)), 4, order=3, mode='wrap')*.07
+    tone = .55 + tone
+    for _ in range(70):
+        c = rng.standard_normal(3); c /= np.linalg.norm(c)
+        size = .05 + .25*rng.random()**3
+        d = np.arccos(np.clip(point @ c, -1, 1)) / size
+        tone += np.where(d < 1, -.22*(1 - d**4), 0) + .24*np.exp(-((d - 1.05)/.14)**2)
+    tone = np.clip(tone, 0, 1)[..., None]
+    colour = np.where(tone < .5, np.array((70, 0, 14)) + (np.array((200, 22, 38)) - np.array((70, 0, 14)))*tone*2,
+                      np.array((200, 22, 38)) + (np.array((255, 182, 162)) - np.array((200, 22, 38)))*(tone*2 - 1))
+    Image.fromarray(colour.astype(np.uint8)).resize((512, 512)).save(f'{ASSETS}/textures/item/fx_moon.png', optimize=True)
+    half = math.radians(11.25); els = []
+    for i in range(bands):
+        top, bottom = i*math.pi/bands, (i+1)*math.pi/bands
+        r = radius*math.sin((top+bottom)/2)
+        y1, y0 = 8 + radius*math.cos(top), 8 + radius*math.cos(bottom)
+        v0, v1 = round(16*i/bands, 3), round(16*(i+1)/bands, 3)
+        a, b = r*math.cos(half), r*math.sin(half)
+        for n, angle in enumerate((0, 22.5, 45, -22.5)):
+            for m, (hx, hz, sides) in enumerate(((a, b, (('east', 0), ('west', 180))), (b, a, (('south', 90), ('north', 270))))):
+                lift = (n*2 + m)*.0015
+                faces = {}
+                for face, base in sides:
+                    u = ((base - angle + 11.25) % 360)/360*16
+                    faces[face] = {'uv': [round(u + .5, 3), v0, round(u - .5, 3), v1], 'texture': '#m'}
+                u = ((-angle + 90*m + 11.25) % 360)/360*16
+                for cap in ('up', 'down'):
+                    faces[cap] = {'uv': [round(u - .2, 3), v0, round(u + .2, 3), v1], 'texture': '#m'}
+                el = {'from': [round(8-hx, 3), round(y0-lift, 4), round(8-hz, 3)], 'to': [round(8+hx, 3), round(y1+lift, 4), round(8+hz, 3)], 'shade': False, 'faces': faces}
+                if angle: el['rotation'] = {'angle': angle, 'axis': 'y', 'origin': [8, 8, 8]}
+                el['from'][1] = max(-16, el['from'][1])
+                els.append(el)
+    tex = 'crimsonmoon:item/fx_moon'
+    dump(f'{ASSETS}/models/item/fx_moon.json', {'textures': {'m': tex, 'particle': tex}, 'elements': els})
+
 def sprites():
     """Glowing flat textures used by the ability animations."""
     N = 256
@@ -470,6 +511,10 @@ def sprites():
     spikes = np.abs(np.cos(A*6))**18 + .6*np.abs(np.sin(A*6))**40
     burst = glow(R, .22) + spikes*np.clip(1 - R, 0, 1)**1.3
     out['fx_burst'] = paint(burst, glow(R, .2) + spikes*glow(R, .35))
+    soft = np.clip(1 - R, 0, 1)**1.6
+    out['fx_halo'] = paint(soft*.75, soft*.45)
+    del out['fx_moon']
+    moon_model()
     for name, img in out.items():
         img.save(f'{ASSETS}/textures/item/{name}.png', optimize=True)
         tex = f'crimsonmoon:item/{name}'

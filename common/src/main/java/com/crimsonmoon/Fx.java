@@ -1,8 +1,6 @@
 package com.crimsonmoon;
 
 import net.minecraft.core.Holder;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -14,17 +12,12 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
 import java.util.Comparator;
 import java.util.List;
 
-/** Targeting, damage, movement and particle helpers. */
+/** Targeting, damage, movement and sound helpers. */
 final class Fx {
-    static final ParticleOptions CRIMSON = new DustParticleOptions(new Vector3f(0.85F, 0.05F, 0.10F), 1.4F);
-    static final ParticleOptions BLOOD = new DustParticleOptions(new Vector3f(0.40F, 0.00F, 0.04F), 2.0F);
-    static final ParticleOptions MOONLIGHT = new DustParticleOptions(new Vector3f(1.00F, 0.82F, 0.78F), 1.0F);
-
     private Fx() {}
 
     static boolean isEnemy(ServerPlayer caster, LivingEntity e) {
@@ -56,7 +49,7 @@ final class Fx {
     }
 
     static void effect(LivingEntity target, Holder<MobEffect> effect, int ticks, int level) {
-        target.addEffect(new MobEffectInstance(effect, ticks, level));
+        target.addEffect(new MobEffectInstance(effect, ticks, level, false, false, true));
     }
 
     static void push(LivingEntity target, Vec3 velocity) {
@@ -79,24 +72,6 @@ final class Fx {
     /** Cancels fall damage for a while after a leap. */
     static void softLanding(ServerPlayer player, int ticks) {
         for (int t = 1; t <= ticks; t++) Scheduler.after(player, t, player::resetFallDistance);
-    }
-
-    static void burst(ServerPlayer caster, ParticleOptions particle, Vec3 at, int count, double spread) {
-        caster.serverLevel().sendParticles(particle, at.x, at.y, at.z, count, spread, spread, spread, 0.02);
-    }
-
-    static void ring(ServerPlayer caster, ParticleOptions particle, Vec3 centre, double radius) {
-        int points = (int) (radius * 14) + 8;
-        for (int i = 0; i < points; i++) {
-            double a = Math.PI * 2 * i / points;
-            burst(caster, particle, centre.add(Math.cos(a) * radius, 0.2, Math.sin(a) * radius), 1, 0.05);
-        }
-    }
-
-    static void line(ServerPlayer caster, ParticleOptions particle, Vec3 from, Vec3 to) {
-        Vec3 step = to.subtract(from);
-        int points = (int) (step.length() * 4) + 1;
-        for (int i = 0; i <= points; i++) burst(caster, particle, from.add(step.scale((double) i / points)), 1, 0.02);
     }
 
     static void sound(ServerPlayer caster, SoundEvent sound, float pitch) {

@@ -17,7 +17,7 @@ import java.util.List;
  * between the states set here, so no client-side code is needed. These entities are never saved.
  */
 final class Vfx {
-    static final List<String> SPRITES = List.of("fx_crescent", "fx_streak", "fx_moon", "fx_circle", "fx_ring", "fx_burst");
+    static final List<String> SPRITES = List.of("fx_crescent", "fx_streak", "fx_moon", "fx_circle", "fx_ring", "fx_burst", "fx_halo");
     private static final float PI = (float) Math.PI;
 
     private Vfx() {}
@@ -25,8 +25,33 @@ final class Vfx {
     static final class Sprite {
         private final ServerPlayer caster;
         private final Display.ItemDisplay entity;
+        private final boolean solid;
+        private boolean billboard;
 
-        private Sprite(ServerPlayer caster, Display.ItemDisplay entity) {
+        /** Moves to a new pose now, gliding there over the given ticks. */
+        Sprite set(Quaternionf rotation, float size, Vec3 offset, int ticks) {
+            if (!entity.isRemoved()) {
+                CompoundTag tag = entity.saveWithoutId(new CompoundTag());
+                pose(tag, rotation, size, size, solid ? size : 1, offset, ticks);
+                entity.load(tag);
+            }
+            return this;
+        }
+
+        /** Always turns towards whoever is looking. */
+        Sprite faceCamera() {
+            CompoundTag tag = entity.saveWithoutId(new CompoundTag());
+            tag.putString("billboard", "center");
+            CompoundTag pose = tag.getCompound("transformation");
+            pose.put("left_rotation", floats(0, 0, 0, 1));
+            tag.put("transformation", pose);
+            entity.load(tag);
+            billboard = true;
+            return this;
+        }
+
+        private Sprite(ServerPlayer caster, Display.ItemDisplay entity, boolean solid) {
+            this.solid = solid;
             this.caster = caster;
             this.entity = entity;
         }
@@ -36,7 +61,7 @@ final class Vfx {
             Scheduler.later(caster.server, Math.max(2, delay), () -> {
                 if (entity.isRemoved()) return;
                 CompoundTag tag = entity.saveWithoutId(new CompoundTag());
-                pose(tag, rotation, width, height, offset, ticks);
+                pose(tag, billboard ? new Quaternionf() : rotation, width, height, solid ? width : 1, offset, ticks);
                 entity.load(tag);
             });
             return this;
@@ -59,19 +84,20 @@ final class Vfx {
         tag.putFloat("view_range", 3.0F);
         tag.putFloat("width", 24.0F);
         tag.putFloat("height", 24.0F);
-        pose(tag, rotation, width, height, Vec3.ZERO, 0);
+        boolean solid = name.equals("fx_moon") || !name.startsWith("fx_");  // real 3D models scale evenly
+        pose(tag, rotation, width, height, solid ? width : 1, Vec3.ZERO, 0);
         entity.load(tag);
         entity.moveTo(at.x, at.y, at.z, 0, 0);
         caster.serverLevel().addFreshEntity(entity);
         Scheduler.later(caster.server, life, entity::discard);
-        return new Sprite(caster, entity);
+        return new Sprite(caster, entity, solid);
     }
 
-    private static void pose(CompoundTag tag, Quaternionf rotation, float width, float height, Vec3 offset, int ticks) {
+    private static void pose(CompoundTag tag, Quaternionf rotation, float width, float height, float depth, Vec3 offset, int ticks) {
         CompoundTag pose = new CompoundTag();
         pose.put("translation", floats((float) offset.x, (float) offset.y, (float) offset.z));
         pose.put("left_rotation", floats(rotation.x, rotation.y, rotation.z, rotation.w));
-        pose.put("scale", floats(width, height, 1));
+        pose.put("scale", floats(width, height, depth));
         pose.put("right_rotation", floats(0, 0, 0, 1));
         tag.put("transformation", pose);
         tag.putInt("interpolation_duration", ticks);
@@ -94,6 +120,11 @@ final class Vfx {
     /** Lying flat with the top of the picture pointing along the yaw. Roll tilts it sideways. */
     static Quaternionf flat(float yaw, float roll) {
         return new Quaternionf().rotationY(-yaw * PI / 180).rotateZ(roll).rotateX(PI / 2);
+    }
+
+    /** Upright and turned about the vertical axis, for the moon. */
+    static Quaternionf turned(float angle) {
+        return new Quaternionf().rotationY(angle);
     }
 
     static Quaternionf spin(float angle) {
@@ -149,11 +180,14 @@ final class Vfx {
         }
     }
 
-    /** The crimson moon: swells into the sky, drifts, then shrinks away. */
-    static Sprite moon(ServerPlayer p, Vec3 at, float yaw, float size, int life) {
-        Quaternionf facing = upright(yaw, 0);
-        return spawn(p, "fx_moon", at, facing, 0.1F, 0.1F, life)
-                .to(2, 12, facing, size, size, Vec3.ZERO)
-                .to(life - 8, 7, facing, 0.1F, 0.1F, Vec3.ZERO);
+    /** The crimson moon: a turning 3D sphere with a glow, which swells, hangs and shrinks away. */
+    static void moon(ServerPlayer p, Vec3 at, float yaw, float size, int life) {
+        spawn(p, "fx_moon", at, turned(0), 0.1F, 0.1F, life)
+                .to(2, 12, turned(0.8F), size, size, Vec3.ZERO)
+                .to(15, Math.max(1, life - 24), turned(2.4F), size, size, Vec3.ZERO)
+                .to(life - 8, 7, turned(3), 0.1F, 0.1F, Vec3.ZERO);
+        Sprite halo = spawn(p, "fx_halo", at, upright(yaw, 0), 0.1F, 0.1F, life).faceCamera();
+        halo.to(2, 12, upright(yaw, 0), size * 2, size * 2, Vec3.ZERO)
+                .to(life - 8, 7, upright(yaw, 0), 0.1F, 0.1F, Vec3.ZERO);
     }
 }

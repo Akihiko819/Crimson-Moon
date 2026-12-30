@@ -38,7 +38,7 @@ def render(wid, yaw, W, H=760, scale=14.5, ss=2):
             z = A[2] + s*(B-A)[2] + t*(C-A)[2]
             uv = face['uv']; k = g.SIZE/16
             tx = np.clip(((uv[0]+s*(uv[2]-uv[0]))*k).astype(int), 0, g.SIZE-1); ty = np.clip(((uv[1]+t*(uv[3]-uv[1]))*k).astype(int), 0, g.SIZE-1)
-            px = pages[face['texture']][ty, tx]
+            tex = pages[face['texture']]; px = tex[ty*tex.shape[0]//g.SIZE, tx*tex.shape[1]//g.SIZE]
             sub, zs = img[ya:yb+1, xa:xb+1], zb[ya:yb+1, xa:xb+1]
             hit = (s>=0)&(s<=1)&(t>=0)&(t<=1)&(z > zs)&(px[..., 3] > 127)
             sub[hit] = px[..., :3][hit]; zs[hit] = z[hit]

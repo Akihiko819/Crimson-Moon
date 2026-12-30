@@ -19,13 +19,13 @@ Put ONE jar in your `mods` folder, the one matching your loader. Fabric also nee
 - Hover over the weapon to see all five
 
 ## Weapons and abilities (number = cooldown in seconds)
-| Weapon | Abilities |
-|---|---|
-| Amatsu-Hizuki (katana) | **Crimson Moon Severance 35** (signature), Crescent Slash 4, Moonstep 6, Blood Moon Dance 14, Lunar Eclipse 20 |
-| Tsukikage Tanto | Shadow Step 5, Fan of Moons 5, Night Veil 20, Blood Mark 10, Phantom Waltz 18 |
-| Gekko Yari (spear) | Moon Ray 6, Rising Tide 9, Moon Vault 7, Spear Rain 18, Tidal Pull 10 |
-| Shingetsu Scythe | Harvest Sweep 6, Soul Siphon 9, Grave Bind 14, Blood Pact 30, Crimson Requiem 25 |
-| Kaiki War Maul | Meteor Slam 8, Gravity Well 14, Moonquake 10, Lunar Aegis 30, Total Eclipse 40 |
+| Weapon | Signature (cooldown s) | Other abilities |
+|---|---|---|
+| Amatsu-Hizuki | Crimson Moon Severance 35 | Mirage Counter 10, Phantom Blades 12, Echo Draw 8, Horizon Cleave 14 |
+| Tsukikage Tanto | Phantom Waltz 18 | Ricochet Fang 7, Lotus of Knives 10, Shadow Anchor (cast twice), Night Execution 16 |
+| Gekko Yari | Spear Rain 18 | Moon Javelin 7, Dragoon Dive 10, Spear Cyclone 14, Impaling Path 9 |
+| Shingetsu Scythe | Crimson Requiem 25 | Reaping Orbit 8, Soul Chains 12, Wraith Walk 18, Guillotine 14 |
+| Kaiki War Maul | Total Eclipse 40 | Titan Swing 8, Orbiting Moons 16, Gravity Reversal 14, Lunar Bastion 30 |
 
 No ability breaks blocks.
 
