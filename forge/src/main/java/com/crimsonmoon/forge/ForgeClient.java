@@ -21,9 +21,9 @@ final class ForgeClient {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void addLayers(EntityRenderersEvent.AddLayers event) {
-        for (PlayerSkin.Model skin : event.getSkins()) add((Object) event.getSkin(skin));
+        for (PlayerSkin.Model skin : event.getSkins()) add((Object) event.getPlayerSkin(skin));
         for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
-            if (type != EntityType.PLAYER) add(event.getContext().getEntityRenderDispatcher().renderers.get(type));
+            if (type != EntityType.PLAYER) add((Object) event.getEntityRenderer((EntityType) type));
         }
     }
 

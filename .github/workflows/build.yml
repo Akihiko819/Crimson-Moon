@@ -40,6 +40,7 @@ jobs:
         run: |
           mkdir -p fabric/runs/client/saves shots
           cp -r fabric/runs/server/world fabric/runs/client/saves/test
+          rm -rf fabric/runs/client/saves/test/entities  # start without the server test's leftovers
           printf 'onboardAccessibility:false\npauseOnLostFocus:false\ntutorialStep:none\nrenderDistance:6\nsoundCategory_master:0.0\n' > fabric/runs/client/options.txt
           xvfb-run -a -s "-screen 0 1280x720x24" bash -c '
             timeout 900 ./gradlew :fabric:runClient --args="--quickPlaySingleplayer test --width 1280 --height 720" > client.log 2>&1 &
@@ -48,7 +49,7 @@ jobs:
               grep -q "\[selftest\] armour stands placed" client.log && import -window root shots/$i.png
               grep -qE "\[selftest\] PASSED|Game crashed|BUILD FAILED" client.log && break
             done
-            pkill -f KnotClient || true
+            pkill -f "[K]notClient" || true
           '
           cat client.log
           grep -q "\[selftest\] PASSED" client.log
