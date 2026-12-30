@@ -1,6 +1,6 @@
 # Crimson Moon (Minecraft 1.21.1: Fabric, Forge, NeoForge)
 
-**Status: not yet compiled or tested in game.** The first build may show errors. If it does, send the error text back to be fixed.
+All three loaders build. Every push also launches the Fabric game on the build server: armour is equipped, the bosses fight and every ability is cast.
 
 ## Get the jar files (no programming tools needed)
 1. Make a free account on github.com and create a new repository.
@@ -40,6 +40,26 @@ N = netherite ingot, R = redstone block, S = blaze rod, . = empty. Rows are top 
 | Spear | . . N | . S R | S . . |
 | Scythe | N N R | . S . | S . . |
 | Maul | N R N | N S N | . S . |
+
+## Armour sets
+One per weapon. Wear all four pieces for the bonus; with the matching weapon, abilities also recharge 30% faster.
+
+| Set | Weapon | Full-set bonus | Craft with netherite ingots and |
+|---|---|---|---|
+| Heavenly Moon | Amatsu-Hizuki | Strength I, Speed I | redstone blocks |
+| Moonshadow | Tsukikage Tanto | Speed II, Night Vision | ender pearls |
+| Moonlit Dragoon | Gekko Yari | Jump Boost II, no fall damage | amethyst shards |
+| New Moon Reaper | Shingetsu Scythe | Regeneration I, Night Vision | bone blocks |
+| Eclipse Juggernaut | Kaiki War Maul | Resistance II | obsidian |
+
+## Bosses
+Use a sigil on the ground (not on Peaceful). Sigil recipe: a diamond in the middle, one material above, below, left and right.
+
+| Boss | Sigil material | Health |
+|---|---|---|
+| Akatsuki, the Blood Ronin | redstone block | 300 |
+| Shinigami of the New Moon | bone block | 350 |
+| The Eclipse Colossus | obsidian | 500 |
 
 ## Better Combat
 Optional. With the Better Combat mod installed (Fabric or NeoForge), the weapons use its katana, dagger, spear, scythe and hammer attacks.
