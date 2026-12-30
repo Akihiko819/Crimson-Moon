@@ -1,0 +1,24 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "equipment",
+ "pattern": [
+  "  N",
+  " R ",
+  "S  "
+ ],
+ "key": {
+  "N": {
+   "item": "minecraft:netherite_ingot"
+  },
+  "R": {
+   "item": "minecraft:redstone_block"
+  },
+  "S": {
+   "item": "minecraft:blaze_rod"
+  }
+ },
+ "result": {
+  "id": "crimsonmoon:amatsu_hizuki",
+  "count": 1
+ }
+}

@@ -1,0 +1,436 @@
+"""Generates every texture, item model, recipe, tag and language file of the mod."""
+import json, math, os
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy import ndimage
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'common', 'src', 'main', 'resources')
+ASSETS, DATA = f'{ROOT}/assets/crimsonmoon', f'{ROOT}/data'
+PPU, SIZE = 16, 1024  # texture pixels per model unit, atlas size
+
+def dump(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w') as f: json.dump(obj, f, separators=(',', ':') if '/models/' in path else None, indent=None if '/models/' in path else 1, ensure_ascii=False)
+
+MATS = {  # name: (bottom colour, top colour, gloss)
+    'blade': ((128, 14, 32), (208, 30, 40), .9), 'black': ((30, 28, 38), (48, 45, 58), .55), 'wood': ((30, 14, 18), (52, 24, 30), .25),
+    'trim': ((150, 108, 84), (214, 172, 134), .9), 'steel': ((74, 68, 86), (122, 114, 134), .8), 'ruby': ((170, 0, 30), (255, 40, 66), 1.2),
+    'moon': ((226, 190, 182), (255, 236, 222), .6), 'silk': ((104, 6, 24), (150, 12, 34), .3), 'glow': ((240, 40, 52), (255, 110, 96), .2),
+    'void': ((8, 3, 10), (14, 5, 14), 0),
+}
+
+# ---------- curves ----------
+def bez(p0, p1, p2, p3, n=60):
+    t = np.linspace(0, 1, n)[:, None]
+    p0, p1, p2, p3 = map(np.array, (p0, p1, p2, p3))
+    return [tuple(v) for v in (1-t)**3*p0 + 3*(1-t)**2*t*p1 + 3*(1-t)*t**2*p2 + t**3*p3]
+def circle(cx, cy, r, n=48, ry=None):
+    return [(cx + r*math.cos(i*math.tau/n), cy + (ry or r)*math.sin(i*math.tau/n)) for i in range(n)]
+def rhomb(cx, cy, r, tall=1.0): return [(cx-r, cy), (cx, cy+r*tall), (cx+r, cy), (cx, cy-r*tall)]
+def rect(x0, y0, x1, y1): return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+def stroke(points, widths):
+    """Outline of a line with varying width."""
+    p = np.array(points); d = np.gradient(p, axis=0); d /= np.linalg.norm(d, axis=1)[:, None] + 1e-9
+    n = np.stack([-d[:, 1], d[:, 0]], 1)
+    w = np.interp(np.linspace(0, 1, len(p)), np.linspace(0, 1, len(widths)), widths)[:, None] / 2
+    return [tuple(v) for v in p + n*w] + [tuple(v) for v in (p - n*w)[::-1]]
+def mirror(poly, axis=8): return [(2*axis - x, y) for x, y in poly]
+def along(points, X, Y):
+    """For every pixel: distance to a polyline and the fraction travelled along it."""
+    p = np.array(points); lengths = np.linalg.norm(np.diff(p, axis=0), axis=1); total = lengths.sum(); done = 0
+    best = np.full(X.shape, 1e9); pos = np.zeros(X.shape)
+    for (ax, ay), (bx, by), ln in zip(p[:-1], p[1:], lengths):
+        if ln < 1e-6: continue
+        t = np.clip(((X-ax)*(bx-ax) + (Y-ay)*(by-ay)) / ln**2, 0, 1)
+        d = np.hypot(X-ax-t*(bx-ax), Y-ay-t*(by-ay))
+        hit = d < best; best[hit] = d[hit]; pos[hit] = (done + t[hit]*ln) / total
+        done += ln
+    return best, pos
+
+# ---------- one weapon = a list of elements + its own painted atlas ----------
+class Weapon:
+    def __init__(self):
+        self.pages = []; self.els = []; self.new_page(); self.seen = {}
+
+    def new_page(self):
+        self.pages.append(Image.new('RGBA', (SIZE, SIZE))); self.shelves = []; self.y = 0
+
+    def put(self, rgba):
+        img = Image.fromarray(rgba); w, h = img.size
+        key = (w, h, img.tobytes())
+        if key in self.seen: return list(self.seen[key])
+        fits = [sh for sh in self.shelves if h <= sh[1] <= h*1.6 + 8 and sh[2] + w <= SIZE]
+        if fits: shelf = min(fits, key=lambda sh: sh[1])
+        else:
+            if self.y + h > SIZE: self.new_page()
+            shelf = [self.y, h, 0]; self.shelves.append(shelf); self.y += h + 2
+        x, y = shelf[2], shelf[0]; shelf[2] += w + 2
+        self.pages[-1].paste(img, (x, y))
+        k = 16 / SIZE
+        uv = [x*k, y*k, (x+w)*k, (y+h)*k]; page = len(self.pages) - 1
+        self.seen[key] = [round(v, 4) for v in uv] + [page]
+        return list(self.seen[key])
+
+    def slab(self, polys, depth, mat, bevel=.45, holes=(), paint=None, layers=5, zc=8, plane='xy'):
+        """A smooth silhouette with a rounded cross-section, built from stacked cut-outs."""
+        pts = [p for poly in polys for p in poly]
+        u0, v0 = min(p[0] for p in pts), min(p[1] for p in pts)
+        u1, v1 = max(p[0] for p in pts), max(p[1] for p in pts)
+        W, H = max(2, math.ceil((u1-u0)*PPU)), max(2, math.ceil((v1-v0)*PPU))
+        u1, v1 = u0 + W/PPU, v0 + H/PPU
+        m = Image.new('L', (W, H)); draw = ImageDraw.Draw(m)
+        to = lambda poly: [((x-u0)*PPU, (v1-y)*PPU) for x, y in poly]
+        for poly in polys: draw.polygon(to(poly), fill=255)
+        for poly in holes: draw.polygon(to(poly), fill=0)
+        mask = np.array(m) > 0
+        dist = ndimage.distance_transform_edt(np.pad(mask, 1))[1:-1, 1:-1] / PPU
+        X, Y = np.meshgrid(u0 + (np.arange(W)+.5)/PPU, v1 - (np.arange(H)+.5)/PPU)
+        t = np.clip((Y + 16) / 48, 0, 1)[..., None]
+        lo, hi, gloss = MATS[mat]
+        col = np.array(lo) + (np.array(hi) - np.array(lo))*t
+        if paint: col, gloss = paint(col.copy(), X, Y, dist), gloss
+        # bake rounded-edge lighting (light from the upper left)
+        rise = np.clip(dist / max(bevel, 1e-3), 0, 1)
+        height = ndimage.gaussian_filter(np.sqrt(1 - (1-rise)**2) * bevel * .8, 1.2)
+        gy, gx = np.gradient(height * PPU)
+        n = np.stack([-gx, gy, np.ones_like(gx)], -1); n /= np.linalg.norm(n, axis=-1)[..., None]
+        light = np.array([-.45, .55, .7]); light /= np.linalg.norm(light)
+        lam = n @ light
+        col = col * (.55 + .62*np.clip(lam, 0, 1))[..., None] + (np.clip(lam, 0, 1)**14 * 70 * gloss)[..., None]
+        col = np.clip(col, 0, 255).astype(np.uint8)
+        for k in range(layers):
+            z = depth/2 * (k+1) / layers
+            cut = mask & (dist >= bevel * (1 - math.sqrt(1 - (k/layers)**2)))
+            if not cut.any(): break
+            ys, xs = np.nonzero(cut)
+            a, b, c, d = xs.min(), ys.min(), xs.max()+1, ys.max()+1
+            uv = self.put(np.dstack([col[b:d, a:c], (cut[b:d, a:c]*255).astype(np.uint8)]))
+            xa, xb, ya, yb = u0 + a/PPU, u0 + c/PPU, v1 - d/PPU, v1 - b/PPU
+            flip = lambda: [uv[2], uv[1], uv[0], uv[3], uv[4]]
+            if plane == 'xy':  # cut-outs facing front and back
+                self.els.append({'from': [xa, ya, zc - z], 'to': [xb, yb, zc + z], 'faces': {'south': uv, 'north': flip()}})
+            else:  # flat plate facing up and down: polygon y is the z axis, zc is the height
+                self.els.append({'from': [xa, zc - z, 16 - yb], 'to': [xb, zc + z, 16 - ya], 'faces': {'up': uv, 'down': [uv[0], uv[3], uv[2], uv[1], uv[4]]}})
+
+    def face(self, w, h, mat, style, y0, light):
+        if style in ('metal', 'plain'): y0 = round(y0/6)*6  # lets similar faces share texture space
+        W, H = max(2, round(w*PPU)), max(2, round(h*PPU))
+        U, V = np.meshgrid((np.arange(W)+.5)/PPU, (np.arange(H)+.5)/PPU)
+        Y = y0 + h - V
+        lo, hi, gloss = MATS[mat]
+        col = np.array(lo) + (np.array(hi) - np.array(lo))*np.clip((Y+16)/48, 0, 1)[..., None]
+        across = U / max(w, 1e-3)
+        col = col * (light * (.86 + .28*np.sin(math.pi*across)))[..., None]
+        if style == 'wrap':  # criss-crossed cord over ray skin
+            p = 1.55
+            col[:] = np.array((58, 34, 42)) + (((U*PPU).astype(int)*7 + (V*PPU).astype(int)*13) % 5 * 7)[..., None]
+            for direction in (1, -1):
+                phase = ((Y/p + direction*(across-.5)) % 1) - .5
+                on = np.abs(phase) < .23
+                shade = (1 - (phase[on]/.23)**2)[:, None]
+                col[on] = np.array((62, 2, 12)) + shade*np.array((100, 14, 22))
+        if style == 'metal':
+            edge = np.minimum(np.minimum(U, w-U), np.minimum(V, h-V))
+            col[edge < .14] = np.minimum(255, col[edge < .14]*1.5 + 16)
+        if style == 'wood':
+            grain = np.sin((across*w*9 + np.sin(Y*.7)*1.6)*2.1) * 7
+            col += grain[..., None]
+        return self.put(np.dstack([np.clip(col, 0, 255).astype(np.uint8), np.full((H, W), 255, np.uint8)]))
+
+    def box(self, x0, y0, z0, x1, y1, z1, mat, style='metal', rotation=None):
+        w, h, d = x1-x0, y1-y0, z1-z0
+        faces = {'south': self.face(w, h, mat, style, y0, 1.0), 'north': self.face(w, h, mat, style, y0, .9),
+                 'east': self.face(d, h, mat, style, y0, .82), 'west': self.face(d, h, mat, style, y0, .82),
+                 'up': self.face(w, d, mat, 'plain', y1, 1.12), 'down': self.face(w, d, mat, 'plain', y0, .6)}
+        el = {'from': [x0, y0, z0], 'to': [x1, y1, z1], 'faces': faces}
+        if rotation: el['rotation'] = rotation
+        self.els.append(el)
+
+    def bar(self, mat, cx, y0, y1, w, d=None, style='metal'):
+        d = w if d is None else d
+        self.box(cx-w/2, y0, 8-d/2, cx+w/2, y1, 8+d/2, mat, style)
+
+    def round(self, mat, y0, y1, r, style='metal', cx=8):
+        """Eight-sided column: two crossed boxes, then the same pair turned 45 degrees."""
+        s = r * .4142
+        for turn in (None, {'angle': 45, 'axis': 'y', 'origin': [cx, 8, 8]}):
+            k = .997 if turn else 1
+            self.box(cx-r*k, y0, 8-s*k, cx+r*k, y1, 8+s*k, mat, style, turn)
+            self.box(cx-s*k, y0+.003, 8-r*k, cx+s*k, y1-.003, 8+r*k, mat, style, turn)
+
+    def band(self, y, r, h=.55):
+        self.round('trim', y, y+.13, r+.1); self.round('black', y+.13, y+h-.13, r); self.round('trim', y+h-.13, y+h, r+.1)
+
+    def jewel(self, cx, cy, r, half):
+        self.slab([rhomb(cx, cy, r)], 2*(half+.14), 'trim', .2, layers=3)
+        self.slab([rhomb(cx, cy, r*.74)], 2*(half+.24), 'black', .15, layers=2)
+        self.slab([rhomb(cx, cy, r*.54)], 2*(half+.42), 'ruby', r*.45, layers=4)
+
+    def tassel(self, cx, top, bottom):
+        h = top - bottom; knot, head = top - h*.24, bottom + h*.46
+        self.slab([stroke([(cx, top), (cx+.18, (top+knot)/2), (cx, knot)], [.34, .34])], .34, 'silk', .17, layers=3)
+        self.slab([circle(cx, knot-.35, .62)], .7, 'silk', .5, layers=4)
+        self.slab([rect(cx-.17, head, cx+.17, knot-.8)], .36, 'silk', .17, layers=3)
+        def strands(col, X, Y, dist):
+            col *= (1 + .28*np.sin((X-cx)*17 + np.sin(Y*2)*.6))[..., None]; return col
+        fringe = [(cx-.42, head-.3), (cx+.42, head-.3)] + [(cx+.95 - i*.19, bottom + (i % 2)*.45) for i in range(11)]
+        self.slab([fringe], .72, 'silk', .25, paint=strands, layers=4)
+        self.slab([rect(cx-.56, head-.55, cx+.56, head)], 1.0, 'trim', .25, layers=4)
+        self.slab([rect(cx-.62, head-.37, cx+.62, head-.2)], 1.14, 'ruby', .1, layers=2)
+
+def forged(edge, spine=None, hamon=.34, grooves=(), runes=(), flare=0.0):
+    """Paint job for a blade. edge and spine are polylines in model units."""
+    def paint(col, X, Y, dist):
+        d, pos = along(edge[0], X, Y)
+        for other in edge[1:]:
+            d2, p2 = along(other, X, Y); hit = d2 < d; d[hit], pos[hit] = d2[hit], p2[hit]
+        wave = hamon*(1 + .36*np.sin(pos*41) + .17*np.sin(pos*97))
+        soft = np.clip((wave - d) / .12 + .5, 0, 1)[..., None]
+        col = col*(1-soft) + np.array((255, 148, 150))*soft
+        sharp = np.clip((.17 - d) / .09 + .5, 0, 1)[..., None]
+        col = col*(1-sharp) + np.array((255, 236, 236))*sharp
+        if spine:
+            ds, _ = along(spine, X, Y)
+            back = np.clip((.55 - ds) / .1 + .5, 0, 1)[..., None]
+            col = col*(1-back) + np.array((76, 4, 20))*back
+            line = np.clip((.09 - np.abs(ds-.66)) / .05 + .5, 0, 1)[..., None]
+            col = col*(1-line) + np.array((255, 84, 84))*line
+        for curve, width in grooves:
+            dg, pg = along(curve, X, Y)
+            taper = width*np.clip(np.sin(math.pi*pg)*2.2, 0, 1)
+            inside = np.clip((taper - dg) / .07 + .5, 0, 1)[..., None] * (taper > .03)[..., None]
+            col = col*(1-inside) + np.array((66, 2, 18))*inside
+            lip = (np.abs(dg - taper - .08) < .05) & (taper > .03)
+            col[lip] = (255, 104, 98)
+        for rx, ry, r in runes:  # small crescent inlays
+            mark = (np.hypot(X-rx, Y-ry) < r) & (np.hypot(X-rx-r*.45, Y-ry-r*.2) > r*.82)
+            col[mark] = (255, 190, 172)
+        return col
+    return paint
+
+# ---------- the five weapons; each returns (Weapon, grip height) ----------
+def katana():
+    o = Weapon()
+    cx = lambda t: 8 + 5.0*t**2.1
+    ts = np.linspace(0, 1, 120)
+    half = lambda t: 1.12 - .27*t
+    left = [(cx(t)-half(t), 1.9 + 30.1*t) for t in ts if t <= .9]
+    right = [(cx(t)+half(t), 1.9 + 30.1*t) for t in ts]
+    point = bez(left[-1], (cx(.95)-.8, 30.6), (cx(1)-.2, 31.7), right[-1], 24)
+    edge = left + point[1:]
+    mid = lambda f, a, b: [(cx(t)+half(t)*f, 1.9+30.1*t) for t in np.linspace(a, b, 60)]
+    o.slab([edge + right[::-1]], .9, 'blade', .55, paint=forged([edge], right, .32, [(mid(.22, .03, .78), .17)],
+           [(cx(t)-half(t)*.22, 1.9+30.1*t, .26) for t in (.12, .22, .32, .42)]), layers=7)
+    for y0, y1, mat, r in ((-.5, -.2, 'trim', 1.5), (.3, .5, 'trim', 1.42), (1.05, 1.2, 'trim', 1.34)):
+        o.bar(mat, 8, y0, y1, r*2, r*1.3)
+    o.bar('black', 8, -.2, .3, 2.7, 1.7); o.bar('steel', 8, .5, 1.05, 2.5, 1.5)
+    o.slab([[(6.72, 1.2), (9.28, 1.2), (9.22, 1.9), (8, 2.55), (6.78, 1.9)]], 1.36, 'black', .3, layers=4)
+    o.jewel(8, .05, .36, .85)
+    # round guard with four crescent windows (painted flat, then stacked)
+    windows = []
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            wx, wz = 8 + sx*1.75, 8 + sz*1.4
+            outer = circle(wx, wz, .8)
+            keep = [p for p in outer if math.hypot(p[0]-(8+sx*1.3), p[1]-(8+sz*1.05)) > .62]
+            a0 = math.atan2(sz, sx)
+            keep.sort(key=lambda p: (math.atan2(p[1]-wz, p[0]-wx) - a0 + math.pi) % math.tau)
+            back = sorted([p for p in circle(8+sx*1.3, 8+sz*1.05, .62) if math.hypot(p[0]-wx, p[1]-wz) < .8],
+                          key=lambda p: (math.atan2(p[1]-(8+sz*1.05), p[0]-(8+sx*1.3)) - a0 + math.pi) % math.tau, reverse=True)
+            windows.append(keep + back)
+    o.slab([circle(8, 8, 3.2, ry=2.8)], .7, 'black', .25, holes=windows, layers=8, zc=-1.5, plane='xz')
+    o.slab([circle(8, 8, 3.34, ry=2.94)], 1.0, 'black', .3, holes=[circle(8, 8, 2.85, ry=2.45)], layers=10, zc=-1.5, plane='xz')
+    o.slab([circle(8, 8, 3.42, ry=3.02)], .24, 'glow', .05, holes=[circle(8, 8, 3.2, ry=2.8), rect(5.6, 4, 7.2, 12), rect(8.8, 4, 10.4, 12), rect(3, 5.6, 13, 7.2), rect(3, 8.8, 13, 10.4)], layers=3, zc=-1.5, plane='xz')
+    o.slab([circle(8, 8, 1.9, ry=1.55)], 1.06, 'trim', .1, layers=5, zc=-1.5, plane='xz')
+    o.round('black', -2.8, -2.0, 1.25); o.round('trim', -3.0, -2.8, 1.33)
+    o.box(6.98, -11.0, 7.1, 9.02, -3.0, 8.9, 'wood', 'wrap')
+    for y, lean in ((-5.5, 1), (-8.6, -1)):
+        o.slab([stroke([(7.55, y-.4*lean), (8, y+.1*lean), (8.45, y+.4*lean)], [.1, .55, .1])], 2.16, 'trim', .2, layers=3)
+    o.band(-11.45, 1.2, .45); o.round('black', -12.2, -11.45, 1.22); o.round('trim', -12.4, -12.2, 1.1)
+    o.jewel(8, -11.8, .42, 1.15)
+    o.tassel(8, -12.4, -16)
+    return o, -6.5
+
+def tanto():
+    o = Weapon()
+    edge = bez((6.6, 2), (5.0, 8), (7.6, 14), (11.2, 18.6))
+    back = bez((11.2, 18.6), (10.9, 13), (9.7, 7), (9.4, 2))
+    spine = back[::-1]
+    o.slab([edge + back], 1.0, 'blade', .5, paint=forged([edge], spine, .34, [(bez((8, 3.4), (7.7, 8), (8.6, 12), (9.7, 14.6)), .18)],
+           [(7.35, 5.5, .28), (7.3, 7.4, .26), (7.55, 9.3, .24)]), layers=7)
+    for y in (4.3, 5.7, 7.1): o.slab([[(9.15, y), (9.75, y+.1), (9.55, y+.9)]], 1.04, 'void', .05, layers=2)
+    for side in (bez((7, .2), (3.6, .2), (3.2, 2.6), (4.6, 5.0)),):
+        for horn in (side, mirror(side)):
+            o.slab([stroke(horn, [1.7, 1.1, .08])], 1.0, 'black', .45, layers=5)
+            o.slab([stroke(horn, [.3, .2, .04])], 1.06, 'trim', .1, layers=2)
+    o.slab([[(6.5, -.5), (9.5, -.5), (9.9, 1.4), (9.3, 2.3), (6.7, 2.3), (6.1, 1.4)]], 1.7, 'black', .4, layers=5)
+    o.bar('trim', 8, 2.3, 2.55, 2.6, 1.2); o.bar('trim', 8, -.75, -.5, 3.1, 1.9)
+    o.jewel(8, .8, .95, .86)
+    o.box(7.1, -7.8, 7.22, 8.9, -.75, 8.78, 'wood', 'wrap')
+    o.band(-8.3, 1.05, .5); o.round('black', -9.0, -8.3, 1.05); o.round('trim', -9.2, -9.0, .95)
+    o.jewel(8, -8.65, .36, .98)
+    o.tassel(8, -9.2, -13.4)
+    return o, -4.2
+
+def yari():
+    o = Weapon()
+    o.round('wood', -15, 16, .64, 'wood')
+    for y in (-15.1, -12, -7.8, 4.6, 8.8, 13): o.band(y, .74, .6)
+    o.round('silk', -11.1, -8.1, .7, 'wrap'); o.round('silk', -.8, 4.4, .7, 'wrap')
+    o.slab([rhomb(8, -15.6, .5, .8)], 1.3, 'ruby', .35, layers=4); o.round('black', -16, -15.2, .8)
+    o.band(15.5, .95, .7); o.round('black', 16.2, 19.3, .9)
+    left = bez((7.1, 19.6), (3.6, 23.5), (6.6, 27.5), (8, 32)); right = mirror(left)
+    o.slab([left + right[::-1]], 1.15, 'blade', .8, paint=forged([left, right], None, .3, [(bez((8, 20.3), (8, 23), (8, 26), (8, 28.8)), .26)],
+           [(8, 21.6, .24), (8, 23.4, .24), (8, 25.2, .24)]), layers=8)
+    for side in (1, -1):
+        outer = bez((5.4, 17.9), (1.3, 19.2), (1.2, 23.4), (3.9, 25.8)); inner = bez((3.9, 25.8), (3.3, 22.8), (3.8, 20.4), (5.6, 19.2))
+        if side < 0: outer, inner = mirror(outer), mirror(inner)
+        o.slab([outer + inner], .8, 'blade', .4, paint=forged([outer], None, .24), layers=5)
+    o.slab([[(3.1, 17.9), (5, 17.5), (11, 17.5), (12.9, 17.9), (11, 19.1), (5, 19.1)]], 1.3, 'black', .4, layers=5)
+    o.slab([stroke([(3.4, 17.9), (8, 17.65), (12.6, 17.9)], [.18, .18])], 1.36, 'trim', .08, layers=2)
+    o.band(19.2, 1.02, .5)
+    o.jewel(8, 18.25, 1.05, .9)
+    for x in (4.2, 11.8): o.tassel(x, 17.8, 10.5)
+    return o, -1.0
+
+def scythe():
+    o = Weapon()
+    # curved snath with two hand grips
+    snath = bez((10.0, -15.6), (6.2, -7), (7.6, -3), (8.2, 3), 50) + bez((8.2, 3), (9.6, 14), (10.4, 21), (8.2, 28.4), 60)[1:]
+    def grain(col, X, Y, dist):
+        col *= (1 + .16*np.sin(X*19 + np.sin(Y*.9)*3))[..., None]; return col
+    o.slab([stroke(snath, [1.35, 1.45, 1.6])], 1.4, 'wood', .7, paint=grain, layers=7)
+    at = lambda y: float(np.interp(y, [p[1] for p in snath], [p[0] for p in snath]))
+    def cord(col, X, Y, dist):
+        col[((Y*1.9 + X*1.1) % 1) < .28] *= .45; return col
+    def segment(y0, y1, width, mat, depth, paint=None, bevel=.5):
+        o.slab([stroke([(at(y), y) for y in np.linspace(y0, y1, 24)], [width, width])], depth, mat, bevel, paint=paint, layers=5)
+    segment(-4, 2.6, 1.75, 'silk', 1.75, cord, .75); segment(9.5, 13.5, 1.75, 'silk', 1.75, cord, .75)
+    for y in (-4.4, 2.6, 9.1, 13.5, 20.5): segment(y, y+.5, 2.0, 'trim', 1.95, bevel=.3)
+    for y in (-1.4, 11.4):  # the hand grips that make it a scythe
+        base = (at(y), y); tip = (at(y)-4.2, y+1.1)
+        o.slab([stroke(bez(base, (base[0]-1.6, y), (tip[0]+1.2, y+.3), tip, 24), [.95, .85])], .95, 'wood', .47, paint=grain, layers=5)
+        o.slab([circle(tip[0], tip[1], .72)], 1.3, 'black', .6, layers=5)
+        o.slab([circle(tip[0], tip[1], .3)], 1.42, 'ruby', .25, layers=3)
+        o.slab([circle(base[0], base[1], 1.0)], 1.7, 'trim', .5, layers=4)
+    o.slab([[(at(-16)-.7, -15.4), (at(-16)+.7, -15.4), (at(-16)+.35, -16), (at(-16)-.35, -16)]], 1.5, 'trim', .4, layers=4)
+    # the blade: long, slim and hooked, with a thick back rib
+    back = bez((9.4, 29.6), (0, 33.0), (-11.5, 30.0), (-15.8, 17.6), 90)
+    edge = bez((-15.8, 17.6), (-9.5, 25.2), (-1.5, 26.6), (5.4, 23.8), 90)
+    heel = bez((5.4, 23.8), (7.0, 23.2), (7.6, 24.6), (8.0, 25.6), 16)
+    rib = back[::-1]
+    o.slab([back + edge[1:] + heel[1:] + [(9.6, 26.5)]], .8, 'blade', .5,
+           paint=forged([edge], rib, .46, [(bez((5.6, 28.4), (-1, 30.0), (-8, 28.2), (-12.6, 23.2)), .2)],
+                        [(3.6, 27.2, .42), (.2, 27.9, .38), (-3.2, 27.7, .34), (-6.4, 26.7, .3)]), layers=7)
+    o.slab([stroke(back, [1.0, .75, .12])], 1.15, 'black', .4, layers=5)
+    o.slab([stroke(back, [.2, .16, .04])], 1.22, 'trim', .08, layers=2)
+    # tang, ring collar and wedge
+    o.slab([[(6.6, 25.2), (9.9, 24.4), (10.3, 29.9), (8.4, 30.5), (6.9, 29.2)]], 1.7, 'black', .5, layers=6)
+    for y in (24.2, 25.2): segment(y, y+.6, 2.3, 'trim', 2.2, bevel=.3)
+    o.slab([[(9.6, 28.6), (12.4, 27.6), (10.2, 27.0)]], .9, 'steel', .3, layers=4)
+    o.jewel(8.4, 27.6, 1.15, .86)
+    o.tassel(10.9, 24.4, 16.8)
+    return o, -.5
+
+def maul():
+    o = Weapon()
+    o.round('wood', -15, 17, .98, 'wood')
+    for y in (-13.4, -3.2, 2.5, 8, 13.6): o.band(y, 1.15, .9)
+    o.round('silk', 3.6, 7.8, 1.04, 'wrap'); o.round('silk', 9.1, 13.4, 1.04, 'wrap')
+    o.box(6.92, -12.4, 6.92, 9.08, -3.2, 9.08, 'wood', 'wrap')
+    o.round('black', -16, -13.4, 1.3); o.band(-14.6, 1.4, .5); o.jewel(8, -15.1, .75, 1.3)
+    o.box(2.5, 17, 5.0, 13.5, 28, 11.0, 'black'); o.box(3.4, 16.5, 4.5, 12.6, 28.5, 11.5, 'black')
+    for y in (16.9, 27.6): o.box(2.3, y, 4.35, 13.7, y+.45, 11.65, 'trim')
+    for x in (2.2, 13.8): o.box(x-.75, 16.6, 4.2, x+.75, 28.4, 11.8, 'steel')
+    for x in (4.3, 11.7): o.box(x-.35, 16.5, 4.38, x+.35, 28.5, 11.62, 'silk')
+    o.slab([circle(8, 22.5, 3.25)], 7.3, 'glow', .15, holes=[circle(8, 22.5, 2.85)], layers=1)
+    o.slab([circle(8, 22.5, 2.6)], 7.34, 'trim', .25, holes=[circle(8, 22.5, 2.3)], layers=1)
+    for k in range(8):
+        a = k*math.tau/8
+        o.slab([circle(8+3.05*math.cos(a), 22.5+3.05*math.sin(a), .3)], 7.5, 'moon', .2, layers=1)
+    o.jewel(8, 22.5, 2.1, 3.5)
+    for side in (1, -1):
+        outer = bez((1.4, 15.0), (-6.4, 17.4), (-6.4, 27.6), (1.4, 30.4)); inner = bez((1.4, 30.4), (-1.6, 26), (-1.6, 19), (1.4, 15.0))
+        collar = rect(.2, 19.4, 2.4, 25.6)
+        if side < 0: outer, inner, collar = mirror(outer), mirror(inner), mirror(collar)
+        o.slab([outer + inner], 2.7, 'blade', 1.1, paint=forged([outer], inner[::-1], .55), layers=9)
+        o.slab([collar], 3.0, 'black', .5, layers=5)
+        for y in (20.4, 22.3, 24.2):
+            o.slab([circle(1.3 if side > 0 else 14.7, y, .42)], 3.2, 'trim', .35, layers=4)
+    o.round('black', 28.5, 29.4, 1.8); o.band(29.4, 1.4, .4)
+    o.slab([[(7.1, 29.8), (8.9, 29.8), (8, 32)]], 1.4, 'blade', .6, layers=6)
+    o.round('black', 15.9, 16.6, 1.5)
+    return o, -7.5
+
+WEAPONS = {  # id: (builder, display name, hand scale, recipe key material)
+    'amatsu_hizuki': (katana, 'Amatsu-Hizuki, the Heavenly Crimson Moon', .62, ['  N', ' R ', 'S  ']),
+    'tsukikage_tanto': (tanto, 'Tsukikage Tanto', .55, ['   ', ' N ', ' SR']),
+    'gekko_yari': (yari, 'Gekko Yari', .75, ['  N', ' SR', 'S  ']),
+    'shingetsu_scythe': (scythe, 'Shingetsu Scythe', .75, ['NNR', ' S ', 'S  ']),
+    'kaiki_maul': (maul, 'Kaiki War Maul', .72, ['NRN', 'NSN', ' S ']),
+}
+ABILITIES = {
+    'amatsu_hizuki': [('moon_severance', 'Crimson Moon Severance'), ('crescent_slash', 'Crescent Slash'), ('moonstep', 'Moonstep'), ('blood_moon_dance', 'Blood Moon Dance'), ('lunar_eclipse', 'Lunar Eclipse')],
+    'tsukikage_tanto': [('shadow_step', 'Shadow Step'), ('fan_of_moons', 'Fan of Moons'), ('night_veil', 'Night Veil'), ('blood_mark', 'Blood Mark'), ('phantom_waltz', 'Phantom Waltz')],
+    'gekko_yari': [('moon_ray', 'Moon Ray'), ('rising_tide', 'Rising Tide'), ('moon_vault', 'Moon Vault'), ('spear_rain', 'Spear Rain'), ('tidal_pull', 'Tidal Pull')],
+    'shingetsu_scythe': [('harvest_sweep', 'Harvest Sweep'), ('soul_siphon', 'Soul Siphon'), ('grave_bind', 'Grave Bind'), ('blood_pact', 'Blood Pact'), ('crimson_requiem', 'Crimson Requiem')],
+    'kaiki_maul': [('meteor_slam', 'Meteor Slam'), ('gravity_well', 'Gravity Well'), ('moonquake', 'Moonquake'), ('lunar_aegis', 'Lunar Aegis'), ('total_eclipse', 'Total Eclipse')],
+}
+
+# ---------- model + display transforms ----------
+def rot(vec, r):  # Minecraft item transforms: X * Y * Z
+    x, y, z = vec
+    rx, ry, rz = map(math.radians, r)
+    x, y = x * math.cos(rz) - y * math.sin(rz), x * math.sin(rz) + y * math.cos(rz)
+    x, z = x * math.cos(ry) + z * math.sin(ry), -x * math.sin(ry) + z * math.cos(ry)
+    y, z = y * math.cos(rx) - z * math.sin(rx), y * math.sin(rx) + z * math.cos(rx)
+    return (x, y, z)
+def held(rotation, vanilla_t, vanilla_s, scale, gy):
+    """Put our grip where the hand holds a vanilla sword."""
+    offset = (0, -6.36 * vanilla_s - scale * (gy - 8), 0)
+    t = [round(max(-80, min(80, a + b)), 2) for a, b in zip(vanilla_t, rot(offset, rotation))]
+    return {'rotation': rotation, 'translation': t, 'scale': [scale] * 3}
+def centred(rotation, scale, cx, cy):
+    t = rot((-(cx - 8) * scale, -(cy - 8) * scale, 0), rotation)
+    return {'rotation': rotation, 'translation': [round(v, 2) for v in t], 'scale': [scale] * 3}
+def model(wid, o, gy, s):
+    els = []
+    lo = [min(e['from'][i] for e in o.els) for i in range(3)]; hi = [max(e['to'][i] for e in o.els) for i in range(3)]
+    assert min(lo) >= -16.1 and max(hi) <= 32.1, (wid, lo, hi)
+    for e in o.els:
+        el = dict(e, **{k: [round(float(min(32, max(-16, v))), 3) for v in e[k]] for k in ('from', 'to')})
+        el['faces'] = {f: {'uv': uv[:4], 'texture': f'#p{uv[4]}'} for f, uv in e['faces'].items()}
+        els.append(el)
+    cx, cy = (lo[0]+hi[0])/2, (lo[1]+hi[1])/2
+    fit = round(min(1.0, 20.5 / (((hi[0]-lo[0]) + (hi[1]-lo[1])) / math.sqrt(2))), 3)
+    display = {
+        'thirdperson_righthand': held([0, -90, 10], (0, 4, .5), .85, s, gy),
+        'thirdperson_lefthand': held([0, 90, -10], (0, 4, .5), .85, s, gy),
+        'firstperson_righthand': held([0, -90, -20], (1.13, 3.2, 1.13), .68, round(s * .8, 3), gy),
+        'firstperson_lefthand': held([0, 90, 20], (1.13, 3.2, 1.13), .68, round(s * .8, 3), gy),
+        'gui': centred([0, 0, -45], fit, cx, cy),
+        'ground': centred([0, 0, 0], .4, cx, cy),
+        'fixed': centred([0, 180, -45], fit, cx, cy),
+    }
+    textures = {f'p{i}': f'crimsonmoon:item/{wid}_{i}' for i in range(len(o.pages))}
+    textures['particle'] = textures['p0']
+    return {'credit': 'Crimson Moon mod', 'gui_light': 'front', 'textures': textures, 'elements': els, 'display': display}
+
+def main():
+    os.makedirs(f'{ASSETS}/textures/item', exist_ok=True)
+    lang = {'itemGroup.crimsonmoon': 'Crimson Moon', 'crimsonmoon.selected': 'Ability: %s',
+            'crimsonmoon.cooldown': '%s is ready in %ss', 'crimsonmoon.no_target': 'No target in sight',
+            'crimsonmoon.hint': 'Right-click: use | Sneak + right-click: change ability'}
+    for wid, (build, name, scale, pattern) in WEAPONS.items():
+        o, gy = build()
+        for i, page in enumerate(o.pages): page.save(f'{ASSETS}/textures/item/{wid}_{i}.png', optimize=True)
+        dump(f'{ASSETS}/models/item/{wid}.json', model(wid, o, gy, scale))
+        lang[f'item.crimsonmoon.{wid}'] = name
+        for aid, aname in ABILITIES[wid]: lang[f'ability.crimsonmoon.{aid}'] = aname
+        keys = {'N': 'minecraft:netherite_ingot', 'R': 'minecraft:redstone_block', 'S': 'minecraft:blaze_rod'}
+        dump(f'{DATA}/crimsonmoon/recipe/{wid}.json', {'type': 'minecraft:crafting_shaped', 'category': 'equipment', 'pattern': pattern,
+             'key': {k: {'item': v} for k, v in keys.items() if any(k in row for row in pattern)}, 'result': {'id': f'crimsonmoon:{wid}', 'count': 1}})
+        print(wid, len(o.els), 'elements,', len(o.pages), 'texture pages')
+    dump(f'{ASSETS}/lang/en_us.json', lang)
+    dump(f'{DATA}/minecraft/tags/item/swords.json', {'values': [f'crimsonmoon:{w}' for w in WEAPONS]})
+
+if __name__ == '__main__': main()
