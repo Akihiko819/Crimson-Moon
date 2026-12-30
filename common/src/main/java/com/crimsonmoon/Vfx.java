@@ -70,7 +70,7 @@ final class Vfx {
     }
 
     static Sprite spawn(LivingEntity caster, String name, Vec3 at, Quaternionf rotation, float width, float height, int life) {
-        Display.ItemDisplay entity = new Display.ItemDisplay(EntityType.ITEM_DISPLAY, (ServerLevel) caster.level()) {
+        Display.ItemDisplay entity = new Display.ItemDisplay(EntityType.ITEM_DISPLAY, ((ServerLevel) caster.level())) {
             @Override
             public boolean shouldBeSaved() {
                 return false;
@@ -89,7 +89,7 @@ final class Vfx {
         pose(tag, rotation, width, height, solid ? width : 1, Vec3.ZERO, 0);
         entity.load(tag);
         entity.moveTo(at.x, at.y, at.z, 0, 0);
-        (ServerLevel) caster.level().addFreshEntity(entity);
+        ((ServerLevel) caster.level()).addFreshEntity(entity);
         Scheduler.later(caster.getServer(), life, entity::discard);
         return new Sprite(caster, entity, solid);
     }
