@@ -97,7 +97,7 @@ class Weapon:
         lam = n @ light
         col = col * (.55 + .62*np.clip(lam, 0, 1))[..., None] + (np.clip(lam, 0, 1)**14 * 70 * gloss)[..., None]
         col = np.clip(col, 0, 255).astype(np.uint8)
-        walls = {0, layers//2} if H > PPU*1.5 and layers > 1 else set()
+        walls = {0, layers//2} if H > PPU*.4 and layers > 1 else set()
         for k in range(layers):
             z = depth/2 * (k+1) / layers
             cut = mask & (dist >= bevel * (1 - math.sqrt(1 - (k/layers)**2)))
@@ -114,7 +114,7 @@ class Weapon:
             if k in walls:
                 self.walls(cut, uv, (a, b), (u0, v1), z, zc, plane)
 
-    def walls(self, cut, uv, crop, origin, z, zc, plane, step=4):
+    def walls(self, cut, uv, crop, origin, z, zc, plane, step=2):
         """Thin boxes just inside the outline; their sides reuse the outline's own pixels."""
         a, b = crop; u0, v1 = origin; k = 16 / SIZE
         for row in range(b, cut.shape[0], step):
@@ -242,6 +242,7 @@ def katana():
     for y0, y1, mat, r in ((-.5, -.2, 'trim', 1.5), (.3, .5, 'trim', 1.42), (1.05, 1.2, 'trim', 1.34)):
         o.bar(mat, 8, y0, y1, r*2, r*1.3)
     o.bar('black', 8, -.2, .3, 2.7, 1.7); o.bar('steel', 8, .5, 1.05, 2.5, 1.5)
+    o.bar('black', 8, -1.2, -.45, 2.7, 1.8)  # seats the collar on the guard
     o.slab([[(6.72, 1.2), (9.28, 1.2), (9.22, 1.9), (8, 2.55), (6.78, 1.9)]], 1.36, 'black', .3, layers=4)
     o.jewel(8, .05, .36, .85)
     # round guard with four crescent windows (painted flat, then stacked)

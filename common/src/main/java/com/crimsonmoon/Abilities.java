@@ -600,10 +600,11 @@ final class Abilities {
             double a = i * Math.PI / 3;
             Vec3 spot = centre.add(Math.cos(a) * 7, 2.5, Math.sin(a) * 7);
             float size = 1.6F;
-            Vfx.spawn(p, "shingetsu_scythe", spot, Vfx.upright((float) (a * 180 / Math.PI), 0), 0.1F, 0.1F, 40)
-                    .to(2, 8, Vfx.upright((float) (a * 180 / Math.PI), 0), size, size, Vec3.ZERO)
-                    .to(16, 6, Vfx.upright((float) (a * 180 / Math.PI), 2.4F), size, size, centre.add(0, 1, 0).subtract(spot).scale(0.7))
-                    .to(30, 6, Vfx.upright((float) (a * 180 / Math.PI), 4), 0.05F, 0.05F, centre.add(0, 1, 0).subtract(spot));
+            float inward = (float) (a * 180 / Math.PI) + 180;  // blades hook towards the centre
+            Vfx.spawn(p, "shingetsu_scythe", spot, Vfx.upright(inward, 0), 0.1F, 0.1F, 40)
+                    .to(2, 8, Vfx.upright(inward, 0), size, size, Vec3.ZERO)
+                    .to(16, 6, Vfx.upright(inward, -2.4F), size, size, centre.add(0, 1, 0).subtract(spot).scale(0.7))
+                    .to(30, 6, Vfx.upright(inward, -4), 0.05F, 0.05F, centre.add(0, 1, 0).subtract(spot));
         }
         for (int r = 1; r <= 10; r++) {
             int radius = r;
@@ -695,13 +696,14 @@ final class Abilities {
     private static boolean guillotine(ServerPlayer p) {
         LivingEntity target = Fx.aimed(p, 18);
         if (target == null) return noTarget(p);
-        Vec3 at = target.position().add(0, 4, 0);
-        float yaw = p.getYRot() + 90;
+        // placed so the blade tip finishes in the target
+        Vec3 at = target.position().add(0, 5.2, 0).subtract(Fx.flatLook(p));
+        float yaw = p.getYRot() + 90;  // blade faces away from the caster
         Vfx.circle(p, target.position(), 3, 28);
-        Vfx.spawn(p, "shingetsu_scythe", at, Vfx.upright(yaw, -1.9F), 0.3F, 0.3F, 26)
-                .to(2, 7, Vfx.upright(yaw, -1.3F), 3.2F, 3.2F, Vec3.ZERO)
-                .to(12, 3, Vfx.upright(yaw, 1.5F), 3.2F, 3.2F, new Vec3(0, -1.5, 0))
-                .to(20, 4, Vfx.upright(yaw, 1.7F), 0.05F, 0.05F, new Vec3(0, -2, 0));
+        Vfx.spawn(p, "shingetsu_scythe", at, Vfx.upright(yaw, 0.3F), 0.3F, 0.3F, 26)
+                .to(2, 7, Vfx.upright(yaw, 0.9F), 3.2F, 3.2F, new Vec3(0, 0.8, 0))
+                .to(12, 3, Vfx.upright(yaw, -1.75F), 3.2F, 3.2F, Vec3.ZERO)
+                .to(20, 4, Vfx.upright(yaw, -1.85F), 0.05F, 0.05F, new Vec3(0, -2, 0));
         Fx.sound(p, SoundEvents.BEACON_ACTIVATE, 0.7F);
         Scheduler.after(p, 14, () -> {
             Vec3 body = target.getBoundingBox().getCenter();
