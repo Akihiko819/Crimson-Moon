@@ -1,0 +1,48 @@
+{
+ "type": "minecraft:entity",
+ "pools": [
+  {
+   "rolls": 1,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:kaiki_maul"
+    }
+   ]
+  },
+  {
+   "rolls": 2,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:kaiki_helmet"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:kaiki_chestplate"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:kaiki_leggings"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:kaiki_boots"
+    }
+   ]
+  },
+  {
+   "rolls": 3,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:netherite_scrap"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:diamond"
+    }
+   ]
+  }
+ ]
+}

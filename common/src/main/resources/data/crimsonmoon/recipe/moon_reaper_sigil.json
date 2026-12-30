@@ -1,0 +1,21 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  " X ",
+  "XDX",
+  " X "
+ ],
+ "key": {
+  "X": {
+   "item": "minecraft:bone_block"
+  },
+  "D": {
+   "item": "minecraft:diamond"
+  }
+ },
+ "result": {
+  "id": "crimsonmoon:moon_reaper_sigil",
+  "count": 1
+ }
+}

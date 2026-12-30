@@ -3,9 +3,10 @@ package com.crimsonmoon;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -23,7 +24,7 @@ final class Vfx {
     private Vfx() {}
 
     static final class Sprite {
-        private final ServerPlayer caster;
+        private final LivingEntity caster;
         private final Display.ItemDisplay entity;
         private final boolean solid;
         private boolean billboard;
@@ -50,7 +51,7 @@ final class Vfx {
             return this;
         }
 
-        private Sprite(ServerPlayer caster, Display.ItemDisplay entity, boolean solid) {
+        private Sprite(LivingEntity caster, Display.ItemDisplay entity, boolean solid) {
             this.solid = solid;
             this.caster = caster;
             this.entity = entity;
@@ -58,7 +59,7 @@ final class Vfx {
 
         /** Glides to a new pose, starting after the delay and lasting the given ticks. Sizes are in blocks. */
         Sprite to(int delay, int ticks, Quaternionf rotation, float width, float height, Vec3 offset) {
-            Scheduler.later(caster.server, Math.max(2, delay), () -> {
+            Scheduler.later(caster.getServer(), Math.max(2, delay), () -> {
                 if (entity.isRemoved()) return;
                 CompoundTag tag = entity.saveWithoutId(new CompoundTag());
                 pose(tag, billboard ? new Quaternionf() : rotation, width, height, solid ? width : 1, offset, ticks);
@@ -68,8 +69,8 @@ final class Vfx {
         }
     }
 
-    static Sprite spawn(ServerPlayer caster, String name, Vec3 at, Quaternionf rotation, float width, float height, int life) {
-        Display.ItemDisplay entity = new Display.ItemDisplay(EntityType.ITEM_DISPLAY, caster.serverLevel()) {
+    static Sprite spawn(LivingEntity caster, String name, Vec3 at, Quaternionf rotation, float width, float height, int life) {
+        Display.ItemDisplay entity = new Display.ItemDisplay(EntityType.ITEM_DISPLAY, (ServerLevel) caster.level()) {
             @Override
             public boolean shouldBeSaved() {
                 return false;
@@ -88,8 +89,8 @@ final class Vfx {
         pose(tag, rotation, width, height, solid ? width : 1, Vec3.ZERO, 0);
         entity.load(tag);
         entity.moveTo(at.x, at.y, at.z, 0, 0);
-        caster.serverLevel().addFreshEntity(entity);
-        Scheduler.later(caster.server, life, entity::discard);
+        (ServerLevel) caster.level().addFreshEntity(entity);
+        Scheduler.later(caster.getServer(), life, entity::discard);
         return new Sprite(caster, entity, solid);
     }
 
@@ -134,14 +135,14 @@ final class Vfx {
     // ---------- ready-made moves ----------
 
     /** A sword arc that whips through a sweep and thins out. */
-    static void arc(ServerPlayer p, Vec3 at, float yaw, float roll, float size) {
+    static void arc(LivingEntity p, Vec3 at, float yaw, float roll, float size) {
         spawn(p, "fx_crescent", at, flat(yaw - 55, roll), size * 0.6F, size * 0.6F, 9)
                 .to(2, 3, flat(yaw + 35, roll), size, size, Vec3.ZERO)
                 .to(5, 3, flat(yaw + 70, roll), size * 1.15F, size * 0.15F, Vec3.ZERO);
     }
 
     /** A thin cut that flashes across space in a given direction. */
-    static void cut(ServerPlayer p, Vec3 centre, Vec3 direction, float length, float thickness, int life) {
+    static void cut(LivingEntity p, Vec3 centre, Vec3 direction, float length, float thickness, int life) {
         Quaternionf rotation = new Quaternionf().rotationTo(1, 0, 0,
                 (float) direction.x, (float) direction.y, (float) direction.z);
         // two crossed planes keep the cut visible from every side
@@ -154,14 +155,14 @@ final class Vfx {
     }
 
     /** A shockwave ring racing outwards along the ground. */
-    static void shockwave(ServerPlayer p, Vec3 at, float radius, int ticks) {
+    static void shockwave(LivingEntity p, Vec3 at, float radius, int ticks) {
         spawn(p, "fx_ring", at.add(0, 0.15, 0), spin(0), 0.5F, 0.5F, ticks + 5)
                 .to(2, ticks, spin(0), radius * 2.3F, radius * 2.3F, Vec3.ZERO)
                 .to(ticks + 2, 3, spin(0), radius * 2.6F, radius * 2.6F, new Vec3(0, -0.1, 0));
     }
 
     /** A rune circle that opens, turns, and closes. */
-    static void circle(ServerPlayer p, Vec3 at, float radius, int life) {
+    static void circle(LivingEntity p, Vec3 at, float radius, int life) {
         float size = radius * 2.15F;
         Sprite sprite = spawn(p, "fx_circle", at.add(0, 0.08, 0), spin(0), 0.2F, 0.2F, life)
                 .to(2, 6, spin(1.0F), size, size, Vec3.ZERO);
@@ -171,7 +172,7 @@ final class Vfx {
     }
 
     /** A star flash that pops and vanishes. */
-    static void flare(ServerPlayer p, Vec3 at, float size) {
+    static void flare(LivingEntity p, Vec3 at, float size) {
         for (int i = 0; i < 2; i++) {
             Quaternionf facing = new Quaternionf().rotationY(i * PI / 2);
             spawn(p, "fx_burst", at, facing, 0.2F, 0.2F, 9)
@@ -181,7 +182,7 @@ final class Vfx {
     }
 
     /** The crimson moon: a turning 3D sphere with a glow, which swells, hangs and shrinks away. */
-    static void moon(ServerPlayer p, Vec3 at, float yaw, float size, int life) {
+    static void moon(LivingEntity p, Vec3 at, float yaw, float size, int life) {
         spawn(p, "fx_moon", at, turned(0), 0.1F, 0.1F, life)
                 .to(2, 12, turned(0.8F), size, size, Vec3.ZERO)
                 .to(15, Math.max(1, life - 24), turned(2.4F), size, size, Vec3.ZERO)

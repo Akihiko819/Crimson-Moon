@@ -1,0 +1,21 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  " X ",
+  "XDX",
+  " X "
+ ],
+ "key": {
+  "X": {
+   "item": "minecraft:redstone_block"
+  },
+  "D": {
+   "item": "minecraft:diamond"
+  }
+ },
+ "result": {
+  "id": "crimsonmoon:blood_ronin_sigil",
+  "count": 1
+ }
+}

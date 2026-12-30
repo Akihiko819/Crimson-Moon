@@ -49,6 +49,8 @@ public final class Scheduler {
         List<Task> due = TASKS.stream().filter(task -> task.due() <= now).toList();
         TASKS.removeIf(task -> task.due() <= now);
         due.forEach(task -> task.action().run());
+        ArmorSets.tick(server);
+        if (SelfTest.ENABLED) SelfTest.tick(server);
     }
 
     public static int cooldownLeft(ServerPlayer player, String ability) {

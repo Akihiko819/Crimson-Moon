@@ -1,0 +1,64 @@
+{
+ "type": "minecraft:entity",
+ "pools": [
+  {
+   "rolls": 1,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:shingetsu_scythe"
+    }
+   ]
+  },
+  {
+   "rolls": 2,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:shingetsu_helmet"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:shingetsu_chestplate"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:shingetsu_leggings"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:shingetsu_boots"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:gekko_helmet"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:gekko_chestplate"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:gekko_leggings"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:gekko_boots"
+    }
+   ]
+  },
+  {
+   "rolls": 3,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:netherite_scrap"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:diamond"
+    }
+   ]
+  }
+ ]
+}

@@ -66,7 +66,7 @@ public class CrimsonWeapon extends SwordItem {
         }
         if (ability.cast().cast(player)) {
             player.swing(InteractionHand.MAIN_HAND, true);
-            Scheduler.startCooldown(player, ability.id(), ability.cooldownSeconds() * 20);
+            Scheduler.startCooldown(player, ability.id(), ArmorSets.cooldown(player, this, ability.cooldownSeconds() * 20));
             player.displayClientMessage(name(ability).copy().withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), true);
         }
     }

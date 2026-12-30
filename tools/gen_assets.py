@@ -97,7 +97,7 @@ class Weapon:
         lam = n @ light
         col = col * (.55 + .62*np.clip(lam, 0, 1))[..., None] + (np.clip(lam, 0, 1)**14 * 70 * gloss)[..., None]
         col = np.clip(col, 0, 255).astype(np.uint8)
-        walls = {0, layers//2} if H > PPU*.4 and layers > 1 else set()
+        walls = {0, layers//3, layers*2//3} if H > PPU*.4 and layers > 1 else set()
         for k in range(layers):
             z = depth/2 * (k+1) / layers
             cut = mask & (dist >= bevel * (1 - math.sqrt(1 - (k/layers)**2)))
@@ -237,13 +237,14 @@ def katana():
     point = bez(left[-1], (cx(.95)-.8, 30.6), (cx(1)-.2, 31.7), right[-1], 24)
     edge = left + point[1:]
     mid = lambda f, a, b: [(cx(t)+half(t)*f, 1.9+30.1*t) for t in np.linspace(a, b, 60)]
-    o.slab([edge + right[::-1]], .9, 'blade', .55, paint=forged([edge], right, .32, [(mid(.22, .03, .78), .17)],
-           [(cx(t)-half(t)*.22, 1.9+30.1*t, .26) for t in (.12, .22, .32, .42)]), layers=7)
+    steel = forged([edge], right, .32, [(mid(.22, .03, .78), .17)], [(cx(t)-half(t)*.22, 1.9+30.1*t, .26) for t in (.12, .22, .32, .42)])
+    o.slab([edge + right[::-1]], 1.8, 'blade', 1.0, paint=steel, layers=9)
+    o.slab([stroke([(cx(t)+half(t)*.62, 1.9+30.1*t) for t in np.linspace(0, .94, 70)], [.62, .55, .12])], 2.25, 'blade', .3, paint=steel, layers=5)  # raised spine
     for y0, y1, mat, r in ((-.5, -.2, 'trim', 1.5), (.3, .5, 'trim', 1.42), (1.05, 1.2, 'trim', 1.34)):
         o.bar(mat, 8, y0, y1, r*2, r*1.3)
     o.bar('black', 8, -.2, .3, 2.7, 1.7); o.bar('steel', 8, .5, 1.05, 2.5, 1.5)
     o.bar('black', 8, -1.2, -.45, 2.7, 1.8)  # seats the collar on the guard
-    o.slab([[(6.72, 1.2), (9.28, 1.2), (9.22, 1.9), (8, 2.55), (6.78, 1.9)]], 1.36, 'black', .3, layers=4)
+    o.slab([[(6.72, 1.2), (9.28, 1.2), (9.22, 1.9), (8, 2.55), (6.78, 1.9)]], 2.45, 'black', .3, layers=4)
     o.jewel(8, .05, .36, .85)
     # round guard with four crescent windows (painted flat, then stacked)
     windows = []
@@ -275,16 +276,17 @@ def tanto():
     edge = bez((6.6, 2), (5.0, 8), (7.6, 14), (11.2, 18.6))
     back = bez((11.2, 18.6), (10.9, 13), (9.7, 7), (9.4, 2))
     spine = back[::-1]
-    o.slab([edge + back], 1.0, 'blade', .5, paint=forged([edge], spine, .34, [(bez((8, 3.4), (7.7, 8), (8.6, 12), (9.7, 14.6)), .18)],
-           [(7.35, 5.5, .28), (7.3, 7.4, .26), (7.55, 9.3, .24)]), layers=7)
-    for y in (4.3, 5.7, 7.1): o.slab([[(9.15, y), (9.75, y+.1), (9.55, y+.9)]], 1.04, 'void', .05, layers=2)
+    steel = forged([edge], spine, .34, [(bez((8, 3.4), (7.7, 8), (8.6, 12), (9.7, 14.6)), .18)], [(7.35, 5.5, .28), (7.3, 7.4, .26), (7.55, 9.3, .24)])
+    o.slab([edge + back], 1.8, 'blade', .9, paint=steel, layers=9)
+    o.slab([stroke(bez((8.85, 2.3), (9.1, 7), (10.1, 13), (10.95, 17.6)), [.55, .45, .08])], 2.2, 'blade', .25, paint=steel, layers=5)
+    for y in (4.3, 5.7, 7.1): o.slab([[(9.15, y), (9.75, y+.1), (9.55, y+.9)]], 2.26, 'void', .05, layers=2)
     for side in (bez((7, .2), (3.6, .2), (3.2, 2.6), (4.6, 5.0)),):
         for horn in (side, mirror(side)):
             o.slab([stroke(horn, [1.7, 1.1, .08])], 1.0, 'black', .45, layers=5)
             o.slab([stroke(horn, [.3, .2, .04])], 1.06, 'trim', .1, layers=2)
-    o.slab([[(6.5, -.5), (9.5, -.5), (9.9, 1.4), (9.3, 2.3), (6.7, 2.3), (6.1, 1.4)]], 1.7, 'black', .4, layers=5)
+    o.slab([[(6.5, -.5), (9.5, -.5), (9.9, 1.4), (9.3, 2.3), (6.7, 2.3), (6.1, 1.4)]], 2.5, 'black', .4, layers=5)
     o.bar('trim', 8, 2.3, 2.55, 2.6, 1.2); o.bar('trim', 8, -.75, -.5, 3.1, 1.9)
-    o.jewel(8, .8, .95, .86)
+    o.jewel(8, .8, .95, 1.26)
     o.box(7.1, -7.8, 7.22, 8.9, -.75, 8.78, 'wood', 'wrap')
     o.band(-8.3, 1.05, .5); o.round('black', -9.0, -8.3, 1.05); o.round('trim', -9.2, -9.0, .95)
     o.jewel(8, -8.65, .36, .98)
@@ -299,16 +301,18 @@ def yari():
     o.slab([rhomb(8, -15.6, .5, .8)], 1.3, 'ruby', .35, layers=4); o.round('black', -16, -15.2, .8)
     o.band(15.5, .95, .7); o.round('black', 16.2, 19.3, .9)
     left = bez((7.1, 19.6), (3.6, 23.5), (6.6, 27.5), (8, 32)); right = mirror(left)
-    o.slab([left + right[::-1]], 1.15, 'blade', .8, paint=forged([left, right], None, .3, [(bez((8, 20.3), (8, 23), (8, 26), (8, 28.8)), .26)],
-           [(8, 21.6, .24), (8, 23.4, .24), (8, 25.2, .24)]), layers=8)
+    steel = forged([left, right], None, .3, [(bez((8, 20.3), (8, 23), (8, 26), (8, 28.8)), .26)], [(8, 21.6, .24), (8, 23.4, .24), (8, 25.2, .24)])
+    o.slab([left + right[::-1]], 2.1, 'blade', 1.3, paint=steel, layers=10)
+    for x in (7.45, 8.55):  # twin midribs either side of the groove
+        o.slab([stroke([(x, 20), (x, 25), (8, 30)], [.4, .36, .06])], 2.55, 'blade', .2, paint=steel, layers=4)
     for side in (1, -1):
         outer = bez((5.4, 17.9), (1.3, 19.2), (1.2, 23.4), (3.9, 25.8)); inner = bez((3.9, 25.8), (3.3, 22.8), (3.8, 20.4), (5.6, 19.2))
         if side < 0: outer, inner = mirror(outer), mirror(inner)
-        o.slab([outer + inner], .8, 'blade', .4, paint=forged([outer], None, .24), layers=5)
-    o.slab([[(3.1, 17.9), (5, 17.5), (11, 17.5), (12.9, 17.9), (11, 19.1), (5, 19.1)]], 1.3, 'black', .4, layers=5)
-    o.slab([stroke([(3.4, 17.9), (8, 17.65), (12.6, 17.9)], [.18, .18])], 1.36, 'trim', .08, layers=2)
+        o.slab([outer + inner], 1.4, 'blade', .65, paint=forged([outer], None, .24), layers=7)
+    o.slab([[(3.1, 17.9), (5, 17.5), (11, 17.5), (12.9, 17.9), (11, 19.1), (5, 19.1)]], 2.4, 'black', .4, layers=5)
+    o.slab([stroke([(3.4, 17.9), (8, 17.65), (12.6, 17.9)], [.18, .18])], 2.46, 'trim', .08, layers=2)
     o.band(19.2, 1.02, .5)
-    o.jewel(8, 18.25, 1.05, .9)
+    o.jewel(8, 18.25, 1.05, 1.3)
     for x in (4.2, 11.8): o.tassel(x, 17.8, 10.5)
     return o, -1.0
 
@@ -338,16 +342,16 @@ def scythe():
     edge = bez((-15.8, 17.6), (-9.5, 25.2), (-1.5, 26.6), (5.4, 23.8), 90)
     heel = bez((5.4, 23.8), (7.0, 23.2), (7.6, 24.6), (8.0, 25.6), 16)
     rib = back[::-1]
-    o.slab([back + edge[1:] + heel[1:] + [(9.6, 26.5)]], .8, 'blade', .5,
-           paint=forged([edge], rib, .46, [(bez((5.6, 28.4), (-1, 30.0), (-8, 28.2), (-12.6, 23.2)), .2)],
-                        [(3.6, 27.2, .42), (.2, 27.9, .38), (-3.2, 27.7, .34), (-6.4, 26.7, .3)]), layers=7)
-    o.slab([stroke(back, [1.0, .75, .12])], 1.15, 'black', .4, layers=5)
-    o.slab([stroke(back, [.2, .16, .04])], 1.22, 'trim', .08, layers=2)
+    steel = forged([edge], rib, .46, [(bez((5.6, 28.4), (-1, 30.0), (-8, 28.2), (-12.6, 23.2)), .2)],
+                   [(3.6, 27.2, .42), (.2, 27.9, .38), (-3.2, 27.7, .34), (-6.4, 26.7, .3)])
+    o.slab([back + edge[1:] + heel[1:] + [(9.6, 26.5)]], 1.6, 'blade', 1.0, paint=steel, layers=9)
+    o.slab([stroke(back, [1.0, .75, .12])], 2.3, 'black', .5, layers=7)
+    o.slab([stroke(back, [.2, .16, .04])], 2.42, 'trim', .08, layers=2)
     # tang, ring collar and wedge
-    o.slab([[(6.6, 25.2), (9.9, 24.4), (10.3, 29.9), (8.4, 30.5), (6.9, 29.2)]], 1.7, 'black', .5, layers=6)
+    o.slab([[(6.6, 25.2), (9.9, 24.4), (10.3, 29.9), (8.4, 30.5), (6.9, 29.2)]], 2.7, 'black', .5, layers=6)
     for y in (24.2, 25.2): segment(y, y+.6, 2.3, 'trim', 2.2, bevel=.3)
     o.slab([[(9.6, 28.6), (12.4, 27.6), (10.2, 27.0)]], .9, 'steel', .3, layers=4)
-    o.jewel(8.4, 27.6, 1.15, .86)
+    o.jewel(8.4, 27.6, 1.15, 1.36)
     o.tassel(10.9, 24.4, 16.8)
     return o, -.5
 
@@ -372,10 +376,10 @@ def maul():
         outer = bez((1.4, 15.0), (-6.4, 17.4), (-6.4, 27.6), (1.4, 30.4)); inner = bez((1.4, 30.4), (-1.6, 26), (-1.6, 19), (1.4, 15.0))
         collar = rect(.2, 19.4, 2.4, 25.6)
         if side < 0: outer, inner, collar = mirror(outer), mirror(inner), mirror(collar)
-        o.slab([outer + inner], 2.7, 'blade', 1.1, paint=forged([outer], inner[::-1], .55), layers=9)
-        o.slab([collar], 3.0, 'black', .5, layers=5)
+        o.slab([outer + inner], 3.8, 'blade', 1.7, paint=forged([outer], inner[::-1], .55), layers=9)
+        o.slab([collar], 4.1, 'black', .5, layers=5)
         for y in (20.4, 22.3, 24.2):
-            o.slab([circle(1.3 if side > 0 else 14.7, y, .42)], 3.2, 'trim', .35, layers=4)
+            o.slab([circle(1.3 if side > 0 else 14.7, y, .42)], 4.3, 'trim', .35, layers=4)
     o.round('black', 28.5, 29.4, 1.8); o.band(29.4, 1.4, .4)
     o.slab([[(7.1, 29.8), (8.9, 29.8), (8, 32)]], 1.4, 'blade', .6, layers=6)
     o.round('black', 15.9, 16.6, 1.5)
@@ -530,7 +534,8 @@ def main():
     os.makedirs(f'{ASSETS}/textures/item', exist_ok=True)
     lang = {'itemGroup.crimsonmoon': 'Crimson Moon', 'crimsonmoon.selected': 'Ability: %s',
             'crimsonmoon.cooldown': '%s is ready in %ss', 'crimsonmoon.no_target': 'No target in sight',
-            'crimsonmoon.hint': 'Right-click: use | Sneak + right-click: change ability'}
+            'crimsonmoon.hint': 'Right-click: use | Sneak + right-click: change ability',
+            'crimsonmoon.peaceful': 'Bosses cannot be summoned on Peaceful'}
     for wid, (build, name, scale, pattern) in WEAPONS.items():
         o, gy = build()
         for i, page in enumerate(o.pages): page.save(f'{ASSETS}/textures/item/{wid}_{i}.png', optimize=True)
@@ -545,4 +550,7 @@ def main():
     dump(f'{ASSETS}/lang/en_us.json', lang)
     dump(f'{DATA}/minecraft/tags/item/swords.json', {'values': [f'crimsonmoon:{w}' for w in WEAPONS]})
 
-if __name__ == '__main__': main()
+if __name__ == '__main__':
+    main()
+    import gen_gear
+    gen_gear.main()

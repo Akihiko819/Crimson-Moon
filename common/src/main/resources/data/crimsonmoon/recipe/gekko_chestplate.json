@@ -1,0 +1,21 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "equipment",
+ "pattern": [
+  "X X",
+  "XNX",
+  "XXX"
+ ],
+ "key": {
+  "X": {
+   "item": "minecraft:amethyst_shard"
+  },
+  "N": {
+   "item": "minecraft:netherite_ingot"
+  }
+ },
+ "result": {
+  "id": "crimsonmoon:gekko_chestplate",
+  "count": 1
+ }
+}

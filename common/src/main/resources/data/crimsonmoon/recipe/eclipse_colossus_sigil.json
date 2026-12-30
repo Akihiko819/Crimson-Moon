@@ -1,0 +1,21 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  " X ",
+  "XDX",
+  " X "
+ ],
+ "key": {
+  "X": {
+   "item": "minecraft:obsidian"
+  },
+  "D": {
+   "item": "minecraft:diamond"
+  }
+ },
+ "result": {
+  "id": "crimsonmoon:eclipse_colossus_sigil",
+  "count": 1
+ }
+}

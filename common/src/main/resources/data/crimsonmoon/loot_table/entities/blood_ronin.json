@@ -1,0 +1,64 @@
+{
+ "type": "minecraft:entity",
+ "pools": [
+  {
+   "rolls": 1,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:amatsu_hizuki"
+    }
+   ]
+  },
+  {
+   "rolls": 2,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:amatsu_helmet"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:amatsu_chestplate"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:amatsu_leggings"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:amatsu_boots"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:tsukikage_helmet"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:tsukikage_chestplate"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:tsukikage_leggings"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "crimsonmoon:tsukikage_boots"
+    }
+   ]
+  },
+  {
+   "rolls": 3,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:netherite_scrap"
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:diamond"
+    }
+   ]
+  }
+ ]
+}
