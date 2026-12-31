@@ -13,7 +13,7 @@ public class CrimsonArmor extends ArmorItem {
     private final String set;
 
     CrimsonArmor(String set, ArmorItem.Type type) {
-        super(ArmorSets.material(set), type, new Item.Properties().durability(type.getDurability(37)).fireResistant());
+        super(ArmorSets.material(set), type, new Item.Properties().durability(type.getDurability(50)).fireResistant());
         this.set = set;
     }
 

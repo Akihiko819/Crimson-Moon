@@ -42,7 +42,7 @@ N = netherite ingot, R = redstone block, S = blaze rod, . = empty. Rows are top 
 | Maul | N R N | N S N | . S . |
 
 ## Armour sets
-One per weapon. Wear all four pieces for the bonus; with the matching weapon, abilities also recharge 30% faster.
+One per weapon, all stronger than netherite (24 armour and toughness 5 against 20 and 3). Wear all four pieces for the bonus; with the matching weapon, abilities also recharge 30% faster.
 
 | Set | Weapon | Full-set bonus | Craft with netherite ingots and |
 |---|---|---|---|

@@ -70,7 +70,7 @@ class Weapon:
         self.seen[key] = [round(v, 4) for v in uv] + [page]
         return list(self.seen[key])
 
-    def slab(self, polys, depth, mat, bevel=.45, holes=(), paint=None, layers=5, zc=8, plane='xy'):
+    def slab(self, polys, depth, mat, bevel=.45, holes=(), paint=None, layers=5, zc=8, plane='xy', sharp=None, keen=1.0):
         """A smooth silhouette with a rounded cross-section, built from stacked cut-outs."""
         pts = [p for poly in polys for p in poly]
         u0, v0 = min(p[0] for p in pts), min(p[1] for p in pts)
@@ -96,11 +96,24 @@ class Weapon:
         light = np.array([-.45, .55, .7]); light /= np.linalg.norm(light)
         lam = n @ light
         col = col * (.55 + .62*np.clip(lam, 0, 1))[..., None] + (np.clip(lam, 0, 1)**14 * 70 * gloss)[..., None]
+        wedge = None
+        if sharp:  # a flat facet that thins to a hairline along the cutting edge
+            wedge = np.full(X.shape, 1e9)
+            for line in sharp: wedge = np.minimum(wedge, along(line, X, Y)[0])
+            facet = (wedge < keen)[..., None]
+            col = np.where(facet, col*1.1 + 10, col)
+            col[np.abs(wedge - keen) < .065] = (255, 196, 196)          # where the grind meets the flat
+            col[np.abs(wedge - keen - .13) < .06] *= .55
+            col[wedge < .13] = (255, 250, 250)                          # the honed edge
         col = np.clip(col, 0, 255).astype(np.uint8)
         walls = {0, layers//3, layers*2//3} if H > PPU*.4 and layers > 1 else set()
+        if sharp: walls = {1, 2, layers//2, layers*3//4}
         for k in range(layers):
             z = depth/2 * (k+1) / layers
             cut = mask & (dist >= bevel * (1 - math.sqrt(1 - (k/layers)**2)))
+            if wedge is not None:
+                cut &= wedge >= keen * k / (layers-1)
+                z = .025 + (depth/2 - .025) * k / (layers-1)
             if not cut.any(): break
             ys, xs = np.nonzero(cut)
             a, b, c, d = xs.min(), ys.min(), xs.max()+1, ys.max()+1
@@ -238,7 +251,7 @@ def katana():
     edge = left + point[1:]
     mid = lambda f, a, b: [(cx(t)+half(t)*f, 1.9+30.1*t) for t in np.linspace(a, b, 60)]
     steel = forged([edge], right, .32, [(mid(.22, .03, .78), .17)], [(cx(t)-half(t)*.22, 1.9+30.1*t, .26) for t in (.12, .22, .32, .42)])
-    o.slab([edge + right[::-1]], 1.8, 'blade', 1.0, paint=steel, layers=9)
+    o.slab([edge + right[::-1]], 1.8, 'blade', .5, paint=steel, layers=9, sharp=[edge], keen=1.05)
     o.slab([stroke([(cx(t)+half(t)*.62, 1.9+30.1*t) for t in np.linspace(0, .94, 70)], [.62, .55, .12])], 2.25, 'blade', .3, paint=steel, layers=5)  # raised spine
     for y0, y1, mat, r in ((-.5, -.2, 'trim', 1.5), (.3, .5, 'trim', 1.42), (1.05, 1.2, 'trim', 1.34)):
         o.bar(mat, 8, y0, y1, r*2, r*1.3)
@@ -277,7 +290,7 @@ def tanto():
     back = bez((11.2, 18.6), (10.9, 13), (9.7, 7), (9.4, 2))
     spine = back[::-1]
     steel = forged([edge], spine, .34, [(bez((8, 3.4), (7.7, 8), (8.6, 12), (9.7, 14.6)), .18)], [(7.35, 5.5, .28), (7.3, 7.4, .26), (7.55, 9.3, .24)])
-    o.slab([edge + back], 1.8, 'blade', .9, paint=steel, layers=9)
+    o.slab([edge + back], 1.8, 'blade', .45, paint=steel, layers=9, sharp=[edge], keen=1.0)
     o.slab([stroke(bez((8.85, 2.3), (9.1, 7), (10.1, 13), (10.95, 17.6)), [.55, .45, .08])], 2.2, 'blade', .25, paint=steel, layers=5)
     for y in (4.3, 5.7, 7.1): o.slab([[(9.15, y), (9.75, y+.1), (9.55, y+.9)]], 2.26, 'void', .05, layers=2)
     for side in (bez((7, .2), (3.6, .2), (3.2, 2.6), (4.6, 5.0)),):
@@ -302,13 +315,13 @@ def yari():
     o.band(15.5, .95, .7); o.round('black', 16.2, 19.3, .9)
     left = bez((7.1, 19.6), (3.6, 23.5), (6.6, 27.5), (8, 32)); right = mirror(left)
     steel = forged([left, right], None, .3, [(bez((8, 20.3), (8, 23), (8, 26), (8, 28.8)), .26)], [(8, 21.6, .24), (8, 23.4, .24), (8, 25.2, .24)])
-    o.slab([left + right[::-1]], 2.1, 'blade', 1.3, paint=steel, layers=10)
+    o.slab([left + right[::-1]], 2.1, 'blade', .3, paint=steel, layers=10, sharp=[left, right], keen=1.0)
     for x in (7.45, 8.55):  # twin midribs either side of the groove
         o.slab([stroke([(x, 20), (x, 25), (8, 30)], [.4, .36, .06])], 2.55, 'blade', .2, paint=steel, layers=4)
     for side in (1, -1):
         outer = bez((5.4, 17.9), (1.3, 19.2), (1.2, 23.4), (3.9, 25.8)); inner = bez((3.9, 25.8), (3.3, 22.8), (3.8, 20.4), (5.6, 19.2))
         if side < 0: outer, inner = mirror(outer), mirror(inner)
-        o.slab([outer + inner], 1.4, 'blade', .65, paint=forged([outer], None, .24), layers=7)
+        o.slab([outer + inner], 1.4, 'blade', .3, paint=forged([outer], None, .24), layers=7, sharp=[outer], keen=.5)
     o.slab([[(3.1, 17.9), (5, 17.5), (11, 17.5), (12.9, 17.9), (11, 19.1), (5, 19.1)]], 2.4, 'black', .4, layers=5)
     o.slab([stroke([(3.4, 17.9), (8, 17.65), (12.6, 17.9)], [.18, .18])], 2.46, 'trim', .08, layers=2)
     o.band(19.2, 1.02, .5)
@@ -344,7 +357,7 @@ def scythe():
     rib = back[::-1]
     steel = forged([edge], rib, .46, [(bez((5.6, 28.4), (-1, 30.0), (-8, 28.2), (-12.6, 23.2)), .2)],
                    [(3.6, 27.2, .42), (.2, 27.9, .38), (-3.2, 27.7, .34), (-6.4, 26.7, .3)])
-    o.slab([back + edge[1:] + heel[1:] + [(9.6, 26.5)]], 1.6, 'blade', 1.0, paint=steel, layers=9)
+    o.slab([back + edge[1:] + heel[1:] + [(9.6, 26.5)]], 1.6, 'blade', .45, paint=steel, layers=9, sharp=[edge], keen=1.25)
     o.slab([stroke(back, [1.0, .75, .12])], 2.3, 'black', .5, layers=7)
     o.slab([stroke(back, [.2, .16, .04])], 2.42, 'trim', .08, layers=2)
     # tang, ring collar and wedge
@@ -376,7 +389,7 @@ def maul():
         outer = bez((1.4, 15.0), (-6.4, 17.4), (-6.4, 27.6), (1.4, 30.4)); inner = bez((1.4, 30.4), (-1.6, 26), (-1.6, 19), (1.4, 15.0))
         collar = rect(.2, 19.4, 2.4, 25.6)
         if side < 0: outer, inner, collar = mirror(outer), mirror(inner), mirror(collar)
-        o.slab([outer + inner], 3.8, 'blade', 1.7, paint=forged([outer], inner[::-1], .55), layers=9)
+        o.slab([outer + inner], 3.8, 'blade', .6, sharp=[outer], keen=1.15, paint=forged([outer], inner[::-1], .55), layers=9)
         o.slab([collar], 4.1, 'black', .5, layers=5)
         for y in (20.4, 22.3, 24.2):
             o.slab([circle(1.3 if side > 0 else 14.7, y, .42)], 4.3, 'trim', .35, layers=4)

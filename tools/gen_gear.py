@@ -265,7 +265,7 @@ def amatsu():
     for x in (-4.6, -1.5, 1.6):                                                      # kusazuri
         m.box('waist', x, 11, -3.4, 3, 6, 1, 'lace', rot=(0, 0, 0))
         m.box('waist', x, 11, 2.4, 3, 6, 1, 'lace')
-    m.both('waist', -5.6, 11, -2.2, 1, 6, 4.4, 'lace', rot=(0, 0, .08))
+    m.both('waist', -1, 0, -2.2, 1, 6, 4.4, 'lace', rot=(0, 0, .08), at=(-4.6, 10.8, 0))
     m.box('body', -3, .5, 2.6, 6, 8, 1, 'red_cloth', hem=True, emblem=2.2, emblem_face='back')
     return m
 
@@ -288,7 +288,7 @@ def tsukikage():
         m.box('body', -3.8 + i * 2.1, 1.6 + i * 1.7, -4.3, 1.2, 1, 1, 'dark_red')
     m.both('right_arm', -4.4, -3, -2.8, 4, 2.2, 5.6, 'leather', rot=(0, 0, .18), rivets=True)
     m.both('right_arm', -4.2, 5, -1, 1, 5, 2, 'steel')                               # arm blades
-    m.both('waist', -5, 10.5, -2.4, 1.2, 8, 4.8, 'cloth', rot=(0, 0, .1), tatter=True)
+    m.both('waist', -1.2, 0, -2.4, 1.2, 8, 4.8, 'cloth', rot=(0, 0, .1), at=(-4.3, 10.5, 0), tatter=True)
     m.box('waist', -3.5, 11, 2.4, 7, 7, .8, 'cloth', tatter=True)
     m.box('waist', 1, 11, -3.2, 2.4, 6, .8, 'red_cloth', hem=True)
     return m
@@ -310,8 +310,8 @@ def gekko():
     m.both('right_arm', -1.2, -5, -.7, 1.4, 5, 1.4, 'crimson', rot=(0, 0, -.55), at=(-3.4, -1.6, 0))  # shoulder horn
     m.box('body', -4.6, -.6, 2.4, 9.2, 2, 1.4, 'gold', emblem=.8, emblem_face='back')
     m.box('body', -4.4, .8, 3, 8.8, 21, .8, 'red_cloth', rot=(.16, 0, 0), hem=True, emblem=2.6, emblem_face='back')
-    m.both('waist', -5.4, 10.6, -2.6, 1.4, 6, 5.2, 'steel', rot=(0, 0, .2), rivets=True)
-    m.box('waist', -2.2, 11.4, -3.3, 4.4, 6.4, .8, 'red_cloth', hem=True, emblem=1.2)
+    m.both('right_leg', -1.1, 0, -2.6, 1.1, 5.6, 5.2, 'steel', rot=(0, 0, .1), at=(-2.2, -1.4, 0), rivets=True)
+    m.both('right_leg', -.1, -.6, -3.5, 2.0, 6.0, .7, 'red_cloth', hem=True)          # split tabard
     m.both('right_boot', -1, -.5, 0, 1, 1.4, 4, 'gold', rot=(.5, 0, 0), at=(-1.8, 8, 2.4))
     return m
 
@@ -365,9 +365,9 @@ def kaiki():
     for z in (-2.6, 1):
         m.both('right_arm', -5.6, -9, z, 1.6, 3.4, 1.6, 'bone', rot=(0, 0, -.2))
     m.both('right_arm', -4, 4.6, -3, 5, 6, 6, 'lacquer', .1, rivets=True)            # gauntlets
-    m.box('waist', -3, 11, -3.8, 6, 7, 1.4, 'crimson', emblem=2.2, rivets=True)
-    m.box('waist', -4.4, 11, 2.4, 8.8, 6, 1.2, 'lacquer', rivets=True)
-    m.both('waist', -6, 10.6, -2.8, 1.8, 7, 5.6, 'lacquer', rot=(0, 0, .18), rivets=True)
+    m.both('right_leg', -.6, -.8, -3.7, 2.5, 6.2, 1.1, 'crimson', rivets=True)        # split tasset, front
+    m.both('right_leg', -2, -.8, 2.3, 3.9, 5.8, 1.0, 'lacquer', rivets=True)          # and back
+    m.both('right_leg', -1.4, 0, -2.8, 1.4, 6.4, 5.6, 'lacquer', rot=(0, 0, .1), at=(-2.2, -1.4, 0), rivets=True)
     m.both('right_boot', -2.8, 7.4, -3, 5.4, 4.8, 6, 'lacquer', rivets=True)
     return m
 

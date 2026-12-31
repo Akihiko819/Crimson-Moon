@@ -27,13 +27,14 @@ public final class ArmorSets {
 
     static Holder<ArmorMaterial> material(String set) {
         Map<ArmorItem.Type, Integer> defense = new EnumMap<>(ArmorItem.Type.class);
-        defense.put(ArmorItem.Type.HELMET, 3);
-        defense.put(ArmorItem.Type.CHESTPLATE, 8);
-        defense.put(ArmorItem.Type.LEGGINGS, 6);
-        defense.put(ArmorItem.Type.BOOTS, 3);
+        // above netherite (3/8/6/3, toughness 3, knockback resistance 0.1)
+        defense.put(ArmorItem.Type.HELMET, 5);
+        defense.put(ArmorItem.Type.CHESTPLATE, 10);
+        defense.put(ArmorItem.Type.LEGGINGS, 8);
+        defense.put(ArmorItem.Type.BOOTS, 5);
         // no vanilla layers: the 3D pieces are drawn by CrimsonArmorLayer
-        return Holder.direct(new ArmorMaterial(defense, 18, SoundEvents.ARMOR_EQUIP_NETHERITE,
-                () -> Ingredient.of(Items.NETHERITE_INGOT), List.of(), 3.0F, set.equals("kaiki") ? 0.25F : 0.1F));
+        return Holder.direct(new ArmorMaterial(defense, 20, SoundEvents.ARMOR_EQUIP_NETHERITE,
+                () -> Ingredient.of(Items.NETHERITE_INGOT), List.of(), 5.0F, set.equals("kaiki") ? 0.25F : 0.15F));
     }
 
     /** The set worn in all four slots, or null. */
