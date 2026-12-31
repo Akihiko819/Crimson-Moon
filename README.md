@@ -22,7 +22,7 @@ Put ONE jar in your `mods` folder, the one matching your loader. Fabric also nee
 | Weapon | Signature (cooldown s) | Other abilities |
 |---|---|---|
 | Amatsu-Hizuki | Crimson Moon Severance 35 | Mirage Counter 10, Phantom Blades 12, Echo Draw 8, Horizon Cleave 14 |
-| Tsukikage Tanto | Phantom Waltz 18 | Ricochet Fang 7, Lotus of Knives 10, Shadow Anchor (cast twice), Night Execution 16 |
+| Tsukikage Twin Fangs | Phantom Waltz 18 | Ricochet Fang 7, Lotus of Knives 10, Shadow Anchor (cast twice), Night Execution 16 |
 | Gekko Yari | Spear Rain 18 | Moon Javelin 7, Dragoon Dive 10, Spear Cyclone 14, Impaling Path 9 |
 | Shingetsu Scythe | Crimson Requiem 25 | Reaping Orbit 8, Soul Chains 12, Wraith Walk 18, Guillotine 14 |
 | Kaiki War Maul | Total Eclipse 40 | Titan Swing 8, Orbiting Moons 16, Gravity Reversal 14, Lunar Bastion 30 |
@@ -36,18 +36,18 @@ N = netherite ingot, R = redstone block, S = blaze rod, . = empty. Rows are top 
 | Weapon | Top | Middle | Bottom |
 |---|---|---|---|
 | Katana | . . N | . R . | S . . |
-| Tanto | . . . | . N . | . S R |
+| Twin Fangs | . . . | . N . | . S R |
 | Spear | . . N | . S R | S . . |
 | Scythe | N N R | . S . | S . . |
 | Maul | N R N | N S N | . S . |
 
 ## Armour sets
-One per weapon, all stronger than netherite (24 armour and toughness 5 against 20 and 3). Wear all four pieces for the bonus; with the matching weapon, abilities also recharge 30% faster.
+One per weapon, all stronger than netherite (28 armour and toughness 5 against 20 and 3). Wear all four pieces for the bonus; with the matching weapon, abilities also recharge 30% faster.
 
 | Set | Weapon | Full-set bonus | Craft with netherite ingots and |
 |---|---|---|---|
 | Heavenly Moon | Amatsu-Hizuki | Strength I, Speed I | redstone blocks |
-| Moonshadow | Tsukikage Tanto | Speed II, Night Vision | ender pearls |
+| Moonshadow | Tsukikage Twin Fangs | Speed II, Night Vision | ender pearls |
 | Moonlit Dragoon | Gekko Yari | Jump Boost II, no fall damage | amethyst shards |
 | New Moon Reaper | Shingetsu Scythe | Regeneration I, Night Vision | bone blocks |
 | Eclipse Juggernaut | Kaiki War Maul | Resistance II | obsidian |

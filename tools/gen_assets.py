@@ -259,22 +259,20 @@ def katana():
     o.bar('black', 8, -1.2, -.45, 2.7, 1.8)  # seats the collar on the guard
     o.slab([[(6.72, 1.2), (9.28, 1.2), (9.22, 1.9), (8, 2.55), (6.78, 1.9)]], 2.45, 'black', .3, layers=4)
     o.jewel(8, .05, .36, .85)
-    # round guard with four crescent windows (painted flat, then stacked)
-    windows = []
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            wx, wz = 8 + sx*1.75, 8 + sz*1.4
-            outer = circle(wx, wz, .8)
-            keep = [p for p in outer if math.hypot(p[0]-(8+sx*1.3), p[1]-(8+sz*1.05)) > .62]
-            a0 = math.atan2(sz, sx)
-            keep.sort(key=lambda p: (math.atan2(p[1]-wz, p[0]-wx) - a0 + math.pi) % math.tau)
-            back = sorted([p for p in circle(8+sx*1.3, 8+sz*1.05, .62) if math.hypot(p[0]-wx, p[1]-wz) < .8],
-                          key=lambda p: (math.atan2(p[1]-(8+sz*1.05), p[0]-(8+sx*1.3)) - a0 + math.pi) % math.tau, reverse=True)
-            windows.append(keep + back)
-    o.slab([circle(8, 8, 3.2, ry=2.8)], .7, 'black', .25, holes=windows, layers=8, zc=-1.5, plane='xz')
-    o.slab([circle(8, 8, 3.34, ry=2.94)], 1.0, 'black', .3, holes=[circle(8, 8, 2.85, ry=2.45)], layers=10, zc=-1.5, plane='xz')
-    o.slab([circle(8, 8, 3.42, ry=3.02)], .24, 'glow', .05, holes=[circle(8, 8, 3.2, ry=2.8), rect(5.6, 4, 7.2, 12), rect(8.8, 4, 10.4, 12), rect(3, 5.6, 13, 7.2), rect(3, 8.8, 13, 10.4)], layers=3, zc=-1.5, plane='xz')
-    o.slab([circle(8, 8, 1.9, ry=1.55)], 1.06, 'trim', .1, layers=5, zc=-1.5, plane='xz')
+    # winged crescent guard with gilded rim and a ruby at its heart
+    wing = bez((8, 1.0), (10.6, .9), (12.4, .2), (13.6, 2.4), 30) + bez((13.6, 2.4), (13.0, -1.6), (10.4, -2.4), (8, -2.1), 30)[1:]
+    for side in (wing, mirror(wing)):
+        o.slab([side], 1.9, 'black', .4, layers=6)
+        o.slab([stroke(bez((8.4, .85), (10.6, .75), (12.3, .25), (13.5, 2.2), 30), [.34, .26, .06])], 2.05, 'trim', .1, layers=3)
+        o.slab([stroke(bez((13.4, 1.5), (12.8, -1.4), (10.4, -2.15), (8.4, -1.95), 30), [.06, .26, .34])], 2.05, 'trim', .1, layers=3)
+    o.slab([stroke(bez((9.4, -.4), (10.6, -1.3), (12.0, -.6), (11.4, .2), 24), [.22, .16, .05])], 2.2, 'trim', .05, layers=2)
+    o.slab([stroke(bez((6.6, -.4), (5.4, -1.3), (4.0, -.6), (4.6, .2), 24), [.22, .16, .05])], 2.2, 'trim', .05, layers=2)
+    o.jewel(8, -.7, .95, 1.1)
+    # phantom edges drifting beside the spine
+    for t0, size in ((.34, 1.0), (.52, 1.25), (.70, .9)):
+        x, y = cx(t0) + 2.9, 1.9 + 30.1*t0
+        o.slab([[(x-.42*size, y), (x+.35*size, y+1.2*size), (x+1.05*size, y+3.4*size), (x+.45*size, y+.5*size)]], .45, 'blade', .15, layers=2)
+        o.slab([stroke([(x-.25*size, y+.15), (x+.9*size, y+3.0*size)], [.12, .04])], .5, 'glow', .02, layers=1)
     o.round('black', -2.8, -2.0, 1.25); o.round('trim', -3.0, -2.8, 1.33)
     o.box(6.98, -11.0, 7.1, 9.02, -3.0, 8.9, 'wood', 'wrap')
     for y, lean in ((-5.5, 1), (-8.6, -1)):
@@ -286,24 +284,30 @@ def katana():
 
 def tanto():
     o = Weapon()
-    edge = bez((6.6, 2), (5.0, 8), (7.6, 14), (11.2, 18.6))
-    back = bez((11.2, 18.6), (10.9, 13), (9.7, 7), (9.4, 2))
+    edge = bez((6.5, 2), (5.2, 9), (7.4, 15), (12.4, 20.4))
+    back = (bez((12.4, 20.4), (11.9, 18), (11.3, 16.6), (10.9, 15.2), 16) + [(12.5, 15.5)]
+            + bez((12.5, 15.5), (10.4, 11.5), (9.6, 7), (9.5, 2), 40))
     spine = back[::-1]
-    steel = forged([edge], spine, .34, [(bez((8, 3.4), (7.7, 8), (8.6, 12), (9.7, 14.6)), .18)], [(7.35, 5.5, .28), (7.3, 7.4, .26), (7.55, 9.3, .24)])
-    o.slab([edge + back], 1.8, 'blade', .45, paint=steel, layers=9, sharp=[edge], keen=1.0)
-    o.slab([stroke(bez((8.85, 2.3), (9.1, 7), (10.1, 13), (10.95, 17.6)), [.55, .45, .08])], 2.2, 'blade', .25, paint=steel, layers=5)
-    for y in (4.3, 5.7, 7.1): o.slab([[(9.15, y), (9.75, y+.1), (9.55, y+.9)]], 2.26, 'void', .05, layers=2)
-    for side in (bez((7, .2), (3.6, .2), (3.2, 2.6), (4.6, 5.0)),):
-        for horn in (side, mirror(side)):
-            o.slab([stroke(horn, [1.7, 1.1, .08])], 1.0, 'black', .45, layers=5)
-            o.slab([stroke(horn, [.3, .2, .04])], 1.06, 'trim', .1, layers=2)
-    o.slab([[(6.5, -.5), (9.5, -.5), (9.9, 1.4), (9.3, 2.3), (6.7, 2.3), (6.1, 1.4)]], 2.5, 'black', .4, layers=5)
-    o.bar('trim', 8, 2.3, 2.55, 2.6, 1.2); o.bar('trim', 8, -.75, -.5, 3.1, 1.9)
-    o.jewel(8, .8, .95, 1.26)
-    o.box(7.1, -7.8, 7.22, 8.9, -.75, 8.78, 'wood', 'wrap')
-    o.band(-8.3, 1.05, .5); o.round('black', -9.0, -8.3, 1.05); o.round('trim', -9.2, -9.0, .95)
-    o.jewel(8, -8.65, .36, .98)
-    o.tassel(8, -9.2, -13.4)
+    steel = forged([edge], spine, .42, [(bez((8, 3.4), (7.7, 8), (8.8, 12.5), (10.4, 16)), .2)], [(7.4, 5.4, .3), (7.35, 7.5, .28), (7.6, 9.6, .26)])
+    o.slab([edge + back], 1.7, 'black', .45, layers=8)
+    belly = edge + bez((12.4, 20.4), (9.4, 15), (8.0, 9), (8.3, 2), 50)
+    o.slab([belly], 1.84, 'blade', .4, paint=steel, layers=9, sharp=[edge], keen=1.0)
+    o.slab([stroke(bez((9.2, 2.3), (9.2, 7), (10.0, 11.5), (11.5, 14.6)), [.3, .22, .04])], 2.0, 'trim', .06, layers=2)
+    for y in (4.2, 5.8, 7.4): o.slab([rhomb(8.95, y, .24, 2.2)], 1.96, 'glow', .02, layers=1)
+    # crown guard: two upswept points
+    for tip, root in (((3.6, 4.6), (6.4, .6)), ((12.4, 4.6), (9.6, .6))):
+        horn = bez(root, ((root[0]+tip[0])/2, .2), (tip[0], 1.6), tip, 30)
+        o.slab([stroke(horn, [2.0, 1.2, .08])], 1.2, 'black', .45, layers=5)
+        o.slab([stroke(horn, [.34, .24, .04])], 1.3, 'trim', .08, layers=2)
+    o.slab([[(6.3, -.6), (9.7, -.6), (10.2, 1.2), (9.3, 2.4), (6.7, 2.4), (5.8, 1.2)]], 2.5, 'black', .4, layers=5)
+    o.bar('trim', 8, 2.35, 2.6, 2.6, 1.3); o.bar('trim', 8, -.85, -.6, 3.2, 1.9)
+    o.jewel(8, .8, 1.0, 1.26)
+    o.box(7.1, -7.6, 7.22, 8.9, -.85, 8.78, 'wood', 'wrap')
+    o.band(-8.1, 1.05, .5)
+    o.slab([circle(8, -10.1, 2.1)], 1.1, 'trim', .45, holes=[circle(8, -10.1, 1.25)], layers=5)
+    o.slab([circle(8, -10.1, 1.86)], 1.16, 'black', .06, holes=[circle(8, -10.1, 1.56)], layers=1)
+    ribbon = bez((8, -12.1), (10.6, -13), (5.6, -14.2), (8.8, -15.9), 40)
+    o.slab([stroke(ribbon, [.7, 1.05, .25])], .3, 'silk', .12, layers=2)
     return o, -4.2
 
 def yari():
@@ -319,14 +323,23 @@ def yari():
     for x in (7.45, 8.55):  # twin midribs either side of the groove
         o.slab([stroke([(x, 20), (x, 25), (8, 30)], [.4, .36, .06])], 2.55, 'blade', .2, paint=steel, layers=4)
     for side in (1, -1):
-        outer = bez((5.4, 17.9), (1.3, 19.2), (1.2, 23.4), (3.9, 25.8)); inner = bez((3.9, 25.8), (3.3, 22.8), (3.8, 20.4), (5.6, 19.2))
-        if side < 0: outer, inner = mirror(outer), mirror(inner)
-        o.slab([outer + inner], 1.4, 'blade', .3, paint=forged([outer], None, .24), layers=7, sharp=[outer], keen=.5)
-    o.slab([[(3.1, 17.9), (5, 17.5), (11, 17.5), (12.9, 17.9), (11, 19.1), (5, 19.1)]], 2.4, 'black', .4, layers=5)
-    o.slab([stroke([(3.4, 17.9), (8, 17.65), (12.6, 17.9)], [.18, .18])], 2.46, 'trim', .08, layers=2)
-    o.band(19.2, 1.02, .5)
-    o.jewel(8, 18.25, 1.05, 1.3)
-    for x in (4.2, 11.8): o.tassel(x, 17.8, 10.5)
+        outer = bez((6.2, 18.0), (0.2, 19.4), (-.4, 24.6), (2.6, 29.6)); inner = bez((2.6, 29.6), (2.0, 24.6), (3.0, 21.4), (6.2, 19.6))
+        rim = bez((6.0, 17.9), (-.1, 19.3), (-.7, 24.6), (2.5, 29.4))
+        if side < 0: outer, inner, rim = mirror(outer), mirror(inner), mirror(rim)
+        o.slab([outer + inner], 1.4, 'steel', .35, sharp=[outer], keen=.6, layers=7)
+        o.slab([stroke(rim, [.2, .24, .06])], .5, 'glow', .03, layers=1)
+        for k in range(3):  # feather cuts
+            x, y = 3.0 - k*.55, 20.6 + k*1.9
+            cut = [(x, y), (x+.9, y+1.5)] if side > 0 else [(16-x, y), (15.1-x, y+1.5)]
+            o.slab([stroke(cut, [.26, .06])], 1.5, 'black', .05, layers=2)
+    o.slab([[(8, 16.6), (11.6, 18.6), (10.4, 20.0), (8, 20.8), (5.6, 20.0), (4.4, 18.6)]], 2.5, 'black', .45, layers=5)
+    for seg in ([(4.5, 18.6), (8, 16.7), (11.5, 18.6)], [(5.6, 19.95), (8, 20.7), (10.4, 19.95)]):
+        o.slab([stroke(seg, [.26, .26])], 2.6, 'trim', .06, layers=2)
+    o.jewel(8, 18.6, 1.15, 1.34)
+    for side in (1, -1):  # war ribbons
+        path = bez((8+side*1.0, 17.2), (8+side*5.6, 14.6), (8+side*2.2, 10.4), (8+side*5.2, 5.2), 40)
+        o.slab([stroke(path, [1.1, 1.7, .9, .1])], .34, 'silk', .15, layers=2)
+        o.slab([stroke(path, [.14, .14, .04])], .4, 'trim', .02, layers=1)
     return o, -1.0
 
 def scythe():
@@ -363,7 +376,15 @@ def scythe():
     # tang, ring collar and wedge
     o.slab([[(6.6, 25.2), (9.9, 24.4), (10.3, 29.9), (8.4, 30.5), (6.9, 29.2)]], 2.7, 'black', .5, layers=6)
     for y in (24.2, 25.2): segment(y, y+.6, 2.3, 'trim', 2.2, bevel=.3)
-    o.slab([[(9.6, 28.6), (12.4, 27.6), (10.2, 27.0)]], .9, 'steel', .3, layers=4)
+    hook = bez((9.6, 29.8), (12.8, 31.6), (15.6, 29.8), (15.8, 24.6), 30) + bez((15.8, 24.6), (14.0, 27.6), (12.0, 27.8), (9.8, 27.0), 30)[1:]
+    o.slab([hook], 1.0, 'steel', .35, layers=5, sharp=[hook[:31]], keen=.4)
+    for t in (.30, .46, .62):  # spines along the back of the blade
+        i = int(t*89); (x, y), (nx, ny) = back[i], back[i+4]
+        dx, dy = nx-x, ny-y; ln = math.hypot(dx, dy); dx, dy = dx/ln, dy/ln
+        ux, uy = -dy, dx
+        if uy < 0: ux, uy = -ux, -uy
+        spine = [(x-dx*.9, y-dy*.9), (x+ux*1.7+dx*1.1, min(31.9, y+uy*1.7+dy*1.1)), (x+dx*.9, y+dy*.9)]
+        o.slab([spine], .9, 'steel', .3, layers=4)
     o.jewel(8.4, 27.6, 1.15, 1.36)
     o.tassel(10.9, 24.4, 16.8)
     return o, -.5
@@ -375,32 +396,40 @@ def maul():
     o.round('silk', 3.6, 7.8, 1.04, 'wrap'); o.round('silk', 9.1, 13.4, 1.04, 'wrap')
     o.box(6.92, -12.4, 6.92, 9.08, -3.2, 9.08, 'wood', 'wrap')
     o.round('black', -16, -13.4, 1.3); o.band(-14.6, 1.4, .5); o.jewel(8, -15.1, .75, 1.3)
-    o.box(2.5, 17, 5.0, 13.5, 28, 11.0, 'black'); o.box(3.4, 16.5, 4.5, 12.6, 28.5, 11.5, 'black')
-    for y in (16.9, 27.6): o.box(2.3, y, 4.35, 13.7, y+.45, 11.65, 'trim')
-    for x in (2.2, 13.8): o.box(x-.75, 16.6, 4.2, x+.75, 28.4, 11.8, 'steel')
-    for x in (4.3, 11.7): o.box(x-.35, 16.5, 4.38, x+.35, 28.5, 11.62, 'silk')
-    o.slab([circle(8, 22.5, 3.25)], 7.3, 'glow', .15, holes=[circle(8, 22.5, 2.85)], layers=1)
-    o.slab([circle(8, 22.5, 2.6)], 7.34, 'trim', .25, holes=[circle(8, 22.5, 2.3)], layers=1)
-    for k in range(8):
-        a = k*math.tau/8
-        o.slab([circle(8+3.05*math.cos(a), 22.5+3.05*math.sin(a), .3)], 7.5, 'moon', .2, layers=1)
-    o.jewel(8, 22.5, 2.1, 3.5)
+    head = [(8, 31.9), (11.9, 28.2), (13.0, 19.6), (10.6, 15.8), (5.4, 15.8), (3.0, 19.6), (4.1, 28.2)]
+    o.slab([head], 5.6, 'black', .55, layers=9)
+    for x0, x1 in ((4.1, 8), (8, 11.9)):
+        o.slab([stroke([(x0, 28.2), (x1, 31.8)] if x1 == 8 else [(x0, 31.8), (x1, 28.2)], [.34, .34])], 5.8, 'trim', .08, layers=2)
+    for x in (4.3, 11.7):
+        inner = [(x, 27.8), (x - .8 if x < 8 else x + .8, 19.8), (6.0 if x < 8 else 10.0, 16.4)]
+        o.slab([stroke(inner, [.26, .3, .24])], 5.75, 'trim', .06, layers=2)
+    for y0, y1 in ((27.2, 30.6), (16.4, 18.0)):
+        o.slab([stroke([(8, y0), (8, y1)], [.3, .12])], 5.85, 'glow', .03, layers=1)
     for side in (1, -1):
-        outer = bez((1.4, 15.0), (-6.4, 17.4), (-6.4, 27.6), (1.4, 30.4)); inner = bez((1.4, 30.4), (-1.6, 26), (-1.6, 19), (1.4, 15.0))
-        collar = rect(.2, 19.4, 2.4, 25.6)
-        if side < 0: outer, inner, collar = mirror(outer), mirror(inner), mirror(collar)
-        o.slab([outer + inner], 3.8, 'blade', .6, sharp=[outer], keen=1.15, paint=forged([outer], inner[::-1], .55), layers=9)
-        o.slab([collar], 4.1, 'black', .5, layers=5)
-        for y in (20.4, 22.3, 24.2):
-            o.slab([circle(1.3 if side > 0 else 14.7, y, .42)], 4.3, 'trim', .35, layers=4)
-    o.round('black', 28.5, 29.4, 1.8); o.band(29.4, 1.4, .4)
-    o.slab([[(7.1, 29.8), (8.9, 29.8), (8, 32)]], 1.4, 'blade', .6, layers=6)
+        outer = bez((3.3, 14.8), (-3.4, 18.4), (-3.4, 27.0), (3.9, 30.2))
+        inner = [(3.9, 30.2), (3.8, 26.0), (2.4, 24.4), (3.2, 22.0), (2.0, 20.2), (3.3, 18.8)]
+        if side < 0: outer, inner = mirror(outer), mirror(inner)
+        o.slab([outer + inner], 3.4, 'blade', .55, sharp=[outer], keen=1.15, paint=forged([outer], inner[::-1], .55), layers=9)
+        horn = [(4.4, 28.0), (1.1, 31.9), (5.9, 29.9)]
+        if side < 0: horn = mirror(horn)
+        o.slab([horn], 2.4, 'steel', .5, layers=6)
+    # the eclipse core: gilded ring, black disc and a crimson crescent on both faces
+    o.slab([circle(8, 23, 3.5)], 6.3, 'glow', .05, holes=[circle(8, 23, 3.2)], layers=1)
+    o.slab([circle(8, 23, 3.1)], 6.7, 'trim', .3, holes=[circle(8, 23, 2.4)], layers=3)
+    o.slab([circle(8, 23, 2.45)], 6.1, 'void', .02, layers=1)
+    outer_arc = [(8 + 2.0*math.cos(a), 23 + 2.0*math.sin(a)) for a in np.linspace(math.radians(75), math.radians(335), 40)]
+    inner_arc = bez(outer_arc[-1], (7.4, 20.8), (6.4, 23.4), outer_arc[0], 30)
+    o.slab([outer_arc + inner_arc[1:-1]], 6.5, 'glow', .05, layers=2)
+    for k in range(8):
+        a = k*math.tau/8 + math.tau/16
+        o.slab([rhomb(8+4.0*math.cos(a), 23+4.0*math.sin(a), .34, 1.3)], 6.0, 'ruby', .15, layers=2)
+    o.round('black', 14.9, 15.9, 1.7); o.band(15.6, 1.35, .45)
     o.round('black', 15.9, 16.6, 1.5)
     return o, -7.5
 
 WEAPONS = {  # id: (builder, display name, hand scale, recipe key material)
     'amatsu_hizuki': (katana, 'Amatsu-Hizuki, the Heavenly Crimson Moon', .62, ['  N', ' R ', 'S  ']),
-    'tsukikage_tanto': (tanto, 'Tsukikage Tanto', .55, ['   ', ' N ', ' SR']),
+    'tsukikage_tanto': (tanto, 'Tsukikage Twin Fangs', .55, ['   ', ' N ', ' SR']),
     'gekko_yari': (yari, 'Gekko Yari', .75, ['  N', ' SR', 'S  ']),
     'shingetsu_scythe': (scythe, 'Shingetsu Scythe', .75, ['NNR', ' S ', 'S  ']),
     'kaiki_maul': (maul, 'Kaiki War Maul', .72, ['NRN', 'NSN', ' S ']),

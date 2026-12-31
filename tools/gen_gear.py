@@ -8,7 +8,7 @@ ROOT = os.path.join(HERE, '..', 'common', 'src', 'main')
 ASSETS = f'{ROOT}/resources/assets/crimsonmoon'
 DATA = f'{ROOT}/resources/data'
 JAVA = f'{ROOT}/java/com/crimsonmoon/client/GearModels.java'
-RES = 4  # texture pixels per model unit
+RES = 6  # texture pixels per model unit
 
 def dump(path, obj):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -17,7 +17,7 @@ def dump(path, obj):
 # ---------------------------------------------------------------- model description
 PIVOT = {'head': (0, 0, 0), 'hat': (0, 0, 0), 'body': (0, 0, 0), 'waist': (0, 0, 0),
          'right_arm': (-5, 2, 0), 'left_arm': (5, 2, 0),
-         'right_leg': (-1.9, 12, 0), 'left_leg': (1.9, 12, 0), 'right_boot': (-1.9, 12, 0), 'left_boot': (1.9, 12, 0)}
+         'right_leg': (-1.9, 12, 0), 'left_leg': (1.9, 12, 0), 'right_boot': (-1.9, 12, 0), 'left_boot': (1.9, 12, 0), 'cape': (0, 0, 2.6)}
 MIRROR = {'right_arm': 'left_arm', 'right_leg': 'left_leg', 'right_boot': 'left_boot'}
 
 class Model:
@@ -37,14 +37,16 @@ class Model:
 # ---------------------------------------------------------------- painting
 COLOURS = {  # base, rim
     'lacquer': ((38, 32, 44), (206, 160, 92)), 'crimson': ((158, 18, 38), (232, 184, 108)),
-    'dark_red': ((88, 8, 24), (170, 40, 52)), 'gold': ((214, 164, 82), (255, 226, 150)),
+    'dark_red': ((88, 8, 24), (170, 40, 52)), 'gold': ((188, 138, 68), (240, 204, 128)),
     'cloth': ((30, 22, 34), (60, 40, 56)), 'red_cloth': ((126, 10, 30), (168, 28, 46)),
     'lace': ((34, 24, 34), (200, 30, 50)), 'steel': ((112, 108, 128), (200, 198, 216)),
     'bone': ((214, 204, 188), (246, 238, 222)), 'leather': ((62, 38, 34), (112, 74, 56)),
     'straw': ((168, 124, 66), (214, 176, 104)), 'void': ((12, 6, 12), (24, 10, 20)),
+    'shadow': ((34, 27, 42), (118, 24, 44)), 'grave': ((30, 22, 34), (214, 204, 188)),
     'glow': ((255, 62, 70), (255, 190, 180)), 'moon': ((255, 214, 196), (255, 244, 236)),
 }
 GLOWING = {'glow', 'moon'}
+ENGRAVE = {'lacquer': (206, 160, 92), 'crimson': (255, 206, 130), 'steel': (232, 208, 160), 'shadow': (190, 36, 62), 'grave': (188, 178, 164)}
 
 def paint_face(mat, w, h, face, deco, seed):
     rnd = random.Random(seed)
@@ -65,14 +67,30 @@ def paint_face(mat, w, h, face, deco, seed):
         col[band] = np.array((140, 12, 34)) * light
         col[band & ((px % 1.5) < .3)] *= .6
         col[(py % 2.0) > 1.75] *= .6
-    if mat in ('lacquer', 'crimson', 'dark_red', 'steel', 'gold'):
+    if mat in ('lacquer', 'crimson', 'dark_red', 'steel', 'gold', 'shadow', 'grave'):
         sheen = np.exp(-((X - Y * .5 - .2) / .13) ** 2)
         col += sheen[..., None] * np.array((70, 60, 70)) * (1 if face in ('front', 'up') else .45)
+    if mat == 'steel':  # damascus ripples
+        col[(((py + px * .45 + .5 * np.sin(px * 1.6)) % 1.25) < .17)] *= .78
+    if mat in ('crimson', 'dark_red'):  # overlapping lacquer scales
+        r_ = np.hypot((px % 2.0) - 1.0, (py % 1.0) - 1.0)
+        col[np.abs(r_ - .95) < .09] = col[np.abs(r_ - .95) < .09] * 1.22 + 8
+    if mat == 'red_cloth' and w >= 4 and h >= 4:  # woven moons
+        mx, my = (px + 1.5 * (np.floor(py / 3) % 2)) % 3 - 1.5, py % 3 - 1.5
+        col[(np.hypot(mx, my) < .62) & (np.hypot(mx - .34, my + .16) > .52)] *= 1.3
+    if mat in ENGRAVE and w >= 4 and h >= 3.5 and face in ('front', 'back'):
+        ax_ = np.abs(px - w / 2)
+        line = np.zeros((H, W), bool)
+        for y0_ in (h * .50, h * .72):  # chased chevrons below a set diamond
+            line |= (np.abs(py - y0_ + ax_ * .45) < .12) & (ax_ < w / 2 - .8)
+        line |= np.abs(ax_ + np.abs(py - h * .24) * .8 - .7) < .12
+        col[line] = col[line] * .45 + np.array(ENGRAVE[mat], float) * light * .55
     if mat not in GLOWING and mat not in ('void', 'cloth', 'straw') and min(w, h) >= 1:
-        t = .5
+        t = .24
         edge = (px < t) | (py < t) | (px > w - t) | (py > h - t)
-        col[edge] = rim * light
-        inner = ~edge & ((px < t + .25) | (py < t + .25) | (px > w - t - .25) | (py > h - t - .25))
+        keep = 1.0 if (face in ('front', 'back', 'up') and min(w, h) >= 2) else .45
+        col[edge] = col[edge] * (1 - keep) + rim * light * keep
+        inner = ~edge & ((px < t + .17) | (py < t + .17) | (px > w - t - .17) | (py > h - t - .17))
         col[inner] *= .6
         if deco.get('rivets') and w >= 3 and h >= 3:
             for cx in (1.3, w - 1.3):
@@ -228,147 +246,187 @@ def render(model, yaw, W, H, scale, bones=None, centre=(0, 10, 0), pitch=8, bg=(
     return Image.fromarray(img).resize((W // ss, H // ss), Image.LANCZOS)
 
 # ================================================================ armour sets
-ARMOR_BONES = ['head', 'body', 'right_arm', 'left_arm', 'waist', 'right_leg', 'left_leg', 'right_boot', 'left_boot']
+ARMOR_BONES = ['head', 'body', 'right_arm', 'left_arm', 'cape', 'waist', 'right_leg', 'left_leg', 'right_boot', 'left_boot']
 
-def base_armor(m, plate, trim_mat, leg_mat, sleeve):
-    """The close-fitting layer every set shares; each set then adds its own silhouette."""
-    m.box('body', -4, 0, -2, 8, 10, 4, plate, .55, rivets=True)
-    m.box('body', -3.5, 1, -3.1, 7, 5, 1, plate, .1, emblem=2.0)
+def base_armor(m, plate, belt, leg_mat, sleeve, trim='gold'):
+    """The close-fitting layer every set shares: fitted cuirass, vambraces, greaves. Each set adds its own silhouette."""
+    m.box('body', -4, 0, -2, 8, 10, 4, sleeve, .45)
+    m.box('body', -3.9, .2, -3.2, 7.8, 5.2, 1.2, plate, .12, rivets=True)            # breastplate
+    m.box('body', -2.9, 5.4, -3.0, 5.8, 1.9, .9, plate, .05)                          # abdomen lames
+    m.box('body', -2.5, 7.3, -2.9, 5.0, 1.8, .8, plate, .03)
+    m.box('body', -3.6, .4, 2.3, 7.2, 8.4, .9, plate, .1, rivets=True)                # back plate
     m.both('right_arm', -3, -2, -2, 4, 5, 4, sleeve, .4)
-    m.both('right_arm', -3, 5, -2, 4, 4, 4, plate, .5)
-    m.both('right_arm', -3, 3.2, -2, 4, 1.6, 4, 'gold', .55)
-    m.box('waist', -4, 9.6, -2, 8, 2, 4, trim_mat, .7)
-    m.box('waist', -1.5, 9.4, -3.2, 3, 2.6, 1, 'gold', emblem=1.0)
+    m.both('right_arm', -3, 3, -2, 4, 6, 4, sleeve, .42)
+    m.both('right_arm', -3.8, 4.2, -2.4, 1.2, 4.6, 4.8, plate, .05, rivets=True)      # vambrace
+    m.both('right_arm', -3, 3.2, -2, 4, .6, 4, trim, .6)
+    m.both('right_arm', -3, 8.6, -2, 4, .6, 4, trim, .58)
+    m.box('waist', -4, 9.4, -2, 8, 2, 4, belt, .72)
+    m.box('waist', -1.6, 9.0, -3.4, 3.2, 3.0, 1, trim, emblem=1.1)
     m.both('right_leg', -2, 0, -2, 4, 6, 4, leg_mat, .3)
-    m.both('right_leg', -2.2, 4.6, -3, 4.4, 2.4, 1, 'gold', .0)
-    m.both('right_boot', -2, 6, -2, 4, 6, 4, plate, .55)
-    m.both('right_boot', -2.2, 10, -3.6, 4.4, 2.4, 1.6, plate, .1)
-    m.both('right_boot', -2, 6, -2, 4, 1, 4, 'gold', .75)
+    m.both('right_leg', -2.0, 4.2, -3.1, 4.0, 3.0, 1.1, plate, .05, rivets=True)      # knee
+    m.both('right_leg', -.8, 3.4, -3.3, 1.6, 1.2, .8, trim)
+    m.both('right_boot', -2, 6, -2, 4, 6, 4, plate, .52)
+    m.both('right_boot', -1.6, 6.6, -3.2, 3.2, 3.4, .8, plate, .02)                   # greave ridge
+    m.both('right_boot', -2.2, 10, -3.8, 4.4, 2.4, 1.8, plate, .1)
+    m.both('right_boot', -2, 5.8, -2, 4, .9, 4, trim, .78)
 
 def amatsu():
-    """Samurai of the heavenly moon: crescent-crested kabuto, broad sode, laced skirt."""
+    """Heavenly moon: crescent kabuto, one great sode, laced skirt, swallowtail coat and a scabbard."""
     m = Model('amatsu', ARMOR_BONES)
-    base_armor(m, 'lacquer', 'red_cloth', 'lace', 'lace')
-    m.box('head', -4, -8, -4, 8, 3, 8, 'lacquer', 1.0, rivets=True)
-    m.box('head', -3, -10.6, -3, 6, 2, 6, 'lacquer', .4)
-    m.box('head', -1, -11.6, -1, 2, 1, 2, 'gold', .2)
-    m.box('head', -5.2, -5.4, -6.2, 10.4, 1, 2.4, 'crimson')                      # peak
+    base_armor(m, 'crimson', 'lacquer', 'lace', 'lacquer')
+    m.box('body', -1, 1.4, -4.0, 2, 2, .8, 'glow')
+    m.box('head', -4, -8, -4, 8, 3, 8, 'crimson', 1.0, rivets=True)
+    m.box('head', -3, -10.6, -3, 6, 2, 6, 'crimson', .4)
+    m.box('head', -.7, -11.6, -3.6, 1.4, 1.6, 7.2, 'gold')
+    m.box('head', -5.2, -5.4, -6.2, 10.4, 1, 2.4, 'lacquer')
     m.box('head', -1.5, -8.6, -6, 3, 3, 1, 'gold', emblem=1.3)
-    m.both('head', -5.6, -.8, -.5, 5, 1.2, 1, 'gold', rot=(0, 0, .75), at=(-.6, -8.6, -5.4))  # crescent horns
-    m.both('head', -5.5, -.9, -.5, 4, 1, 1, 'gold', rot=(0, 0, 1.3), at=(-4.2, -11.4, -5.4))
-    m.both('head', -6.4, -5, -3.6, 1.4, 5.4, 7.6, 'lace', rot=(0, 0, .2))          # neck guard
-    m.box('head', -5.4, -5, 4.4, 10.8, 5, 1.2, 'lace', rot=(0, 0, 0))
-    m.box('head', -4, -2.6, -5, 8, 2.6, 1, 'crimson', rivets=True)                   # half mask
-    for i in range(3):                                                               # layered sode
-        m.both('right_arm', -5 - i * .5, -3 + i * 2.6, -3.2, 2.6 + i * .2, 2.6, 6.4, 'crimson', rot=(0, 0, .14 + i * .05))
-    m.both('right_arm', -5.6, -4, -3.4, 4.6, 1.2, 6.8, 'gold', rot=(0, 0, .18))
-    for x in (-4.6, -1.5, 1.6):                                                      # kusazuri
-        m.box('waist', x, 11, -3.4, 3, 6, 1, 'lace', rot=(0, 0, 0))
-        m.box('waist', x, 11, 2.4, 3, 6, 1, 'lace')
-    m.both('waist', -1, 0, -2.2, 1, 6, 4.4, 'lace', rot=(0, 0, .08), at=(-4.6, 10.8, 0))
-    m.box('body', -3, .5, 2.6, 6, 8, 1, 'red_cloth', hem=True, emblem=2.2, emblem_face='back')
+    m.both('head', -6.4, -.9, -.5, 6, 1.6, 1, 'gold', rot=(0, 0, .85), at=(-.8, -8.6, -5.6))   # great crescent
+    m.both('head', -5.6, -.9, -.45, 5.4, 1.2, .9, 'gold', rot=(0, 0, 1.45), at=(-4.6, -12.6, -5.6))
+    m.both('head', -2.6, -.4, -.4, 2.6, .8, .8, 'glow', rot=(0, 0, 1.75), at=(-5.3, -17.9, -5.6))
+    m.both('head', -6.6, -5, -3.6, 1.4, 5.6, 7.6, 'crimson', rot=(0, 0, .22), rivets=True)
+    for i in range(3):
+        m.box('head', -5.2 - i * .5, -3.6 + i * 1.7, 4.2 + i * .5, 10.4 + i, 1.7, 1.2, 'crimson')
+    m.box('head', -4, -2.6, -5, 8, 2.6, 1, 'lacquer', rivets=True)                    # half mask
+    for i in range(3):                                                                # one great sode on the off arm
+        m.box('left_arm', 1.6 + i * .7, -3.6 + i * 2.7, -3.6, 3.4, 2.6, 7.2, 'crimson', rot=(0, 0, -.2 - i * .05), rivets=True)
+    m.box('left_arm', -.6, -4.4, -3.8, 6.4, 1.4, 7.6, 'gold', rot=(0, 0, -.22))
+    m.box('right_arm', -3.8, -3.2, -2.8, 4.8, 2.2, 5.6, 'crimson', .1, rivets=True)
+    for x in (-4.7, -1.5, 1.7):                                                       # laced kusazuri
+        mat = 'lace'
+        m.box('waist', x, 11, -3.5, 3, 6.4, 1, mat)
+        m.box('waist', x, 17.0, -3.6, 3, .8, 1.2, 'gold')
+        m.box('waist', x, 11, 2.3, 3, 6.4, 1, mat)
+    m.both('waist', -1, 0, -2.2, 1, 6.4, 4.4, 'lace', rot=(0, 0, .1), at=(-4.6, 10.8, 0))
+    m.box('waist', -1, -1, -1, 1.6, 18, 1.8, 'lacquer', rot=(.95, 0, -.16), at=(5.0, 10.4, -.6), rivets=True)   # scabbard
+    for y in (-1.4, 5.5, 16.4):
+        m.box('waist', -1.2, y, -1.2, 2.0, .9, 2.2, 'gold', rot=(.95, 0, -.16), at=(5.0, 10.4, -.6))
+    m.box('cape', -4.6, -.4, 0, 9.2, 2, 1.2, 'gold', emblem=.8, emblem_face='back')
+    m.box('cape', -4.5, .8, .5, 9, 12, .7, 'red_cloth', emblem=2.8, emblem_face='back')
+    m.both('cape', -4.9, 12.6, .55, 4.4, 9, .7, 'red_cloth', hem=True, tatter=True)    # swallowtails
     return m
 
 def tsukikage():
-    """Moon-shadow assassin: hood, mask, long split scarf and throwing knives."""
+    """Moonshadow: peaked hood, red mask, streaming scarf, one pauldron and crossed daggers."""
     m = Model('tsukikage', ARMOR_BONES)
-    base_armor(m, 'leather', 'red_cloth', 'cloth', 'cloth')
-    m.box('head', -4, -8, -4, 8, 2.4, 8, 'cloth', .9)
-    m.box('head', -4, -6, 1, 8, 6.4, 3, 'cloth', .9)
-    m.both('head', -5.2, -6, -4.4, 1.4, 6.4, 6, 'cloth')
-    m.box('head', -3.6, -9.8, -.5, 7.2, 1.4, 5.4, 'cloth', rot=(-.2, 0, 0))
-    m.box('head', -4.4, -3.2, -5, 8.8, 3.4, 1.2, 'red_cloth')                        # mask
-    m.box('head', -3.6, -6.9, -5.1, 7.2, 1, .6, 'steel', emblem=.45)
-    m.box('body', -4.6, -.8, -3, 9.2, 2.4, 6, 'red_cloth')                           # scarf wrap
-    m.box('body', -3.8, 0, 2.8, 2.6, 14, .8, 'red_cloth', rot=(.32, 0, .08), tatter=True)
-    m.box('body', .8, 0, 2.9, 2.2, 11, .8, 'red_cloth', rot=(.5, 0, -.12), tatter=True)
-    m.box('body', -1, -.5, -.6, 2, 14, 1, 'leather', rot=(0, 0, .65), at=(0, .5, -2.9))
+    base_armor(m, 'shadow', 'shadow', 'shadow', 'shadow', trim='dark_red')
+    m.box('head', -4, -8, -4, 8, 2.4, 8, 'shadow', .9)
+    m.box('head', -4, -6, 1, 8, 6.4, 3, 'shadow', .9)
+    m.both('head', -5.3, -6.2, -4.6, 1.4, 6.8, 6.4, 'shadow')
+    m.box('head', -3.6, -10, -.5, 7.2, 1.6, 5.6, 'shadow', rot=(-.2, 0, 0))
+    m.box('head', -2, -10.6, 2.6, 4, 1.4, 3.6, 'shadow', rot=(-.45, 0, 0))
+    m.box('head', -4.4, -3.2, -5, 8.8, 3.6, 1.2, 'red_cloth')
+    m.both('head', -2.9, -4.7, -4.45, 2.0, .6, .4, 'glow')
+    m.box('body', -4.8, -1, -3.4, 9.6, 2.4, 6.6, 'red_cloth')                          # scarf wrap
+    m.box('body', -3.2, 1.2, -3.8, 6.4, 1.4, .6, 'red_cloth', tatter=True)
+    m.box('body', -1, -.5, -.6, 1.8, 13.5, .8, 'leather', rot=(0, 0, .65), at=(0, .5, -3.6))
     for i in range(3):
-        m.box('body', -3.6 + i * 2.1, 2.4 + i * 1.7, -4.2, .8, 3.2, .8, 'steel', rot=(0, 0, 0))
-        m.box('body', -3.8 + i * 2.1, 1.6 + i * 1.7, -4.3, 1.2, 1, 1, 'dark_red')
-    m.both('right_arm', -4.4, -3, -2.8, 4, 2.2, 5.6, 'leather', rot=(0, 0, .18), rivets=True)
-    m.both('right_arm', -4.2, 5, -1, 1, 5, 2, 'steel')                               # arm blades
-    m.both('waist', -1.2, 0, -2.4, 1.2, 8, 4.8, 'cloth', rot=(0, 0, .1), at=(-4.3, 10.5, 0), tatter=True)
-    m.box('waist', -3.5, 11, 2.4, 7, 7, .8, 'cloth', tatter=True)
-    m.box('waist', 1, 11, -3.2, 2.4, 6, .8, 'red_cloth', hem=True)
+        m.box('body', -3.4 + i * 2.0, 2.6 + i * 1.6, -4.6, .8, 3.0, .7, 'steel')
+        m.box('body', -3.6 + i * 2.0, 1.9 + i * 1.6, -4.7, 1.2, .9, .9, 'gold')
+    for k in range(4):                                                                # scarf streaming off one shoulder
+        m.box('cape', -4.5 - k * 2.2, -.8 + k * 2.6 + k * k * .3, .2 + k * .5, 3.2, 3.6 + k * .4, .6, 'red_cloth', rot=(0, 0, 0), tatter=(k == 3))
+    m.box('cape', -3.6, .6, .7, 7.2, 10, .7, 'red_cloth', emblem=2.4, emblem_face='back', tatter=True)
+    for sgn in (-1, 1):                                                               # crossed daggers
+        m.box('cape', -.6, -6.5, -.4, 1.2, 8, .7, 'steel', rot=(0, 0, sgn * .95), at=(0, 9.5, 1.9))
+        m.box('cape', -.5, 1.5, -.5, 1.0, 4, .9, 'lace', rot=(0, 0, sgn * .95), at=(0, 9.5, 1.9))
+        m.box('cape', -1.4, 1.2, -.6, 2.8, .8, 1.1, 'gold', rot=(0, 0, sgn * .95), at=(0, 9.5, 1.9))
+    m.box('left_arm', -.4, -3.6, -3.0, 5.0, 2.4, 6.0, 'steel', rot=(0, 0, -.2), rivets=True)
+    m.box('left_arm', 2.6, -2.0, -2.8, 2.4, 3.0, 5.6, 'shadow', rot=(0, 0, -.35), rivets=True)
+    m.box('right_arm', -3.6, -2.8, -2.6, 4.4, 1.6, 5.2, 'shadow', .1)
+    m.both('right_arm', -4.6, 4.0, -.6, .8, 5.6, 1.2, 'steel', rot=(0, 0, .12))        # arm blades
+    m.box('waist', -4.4, 11, -3.3, 3.0, 9.0, .8, 'red_cloth', hem=True, tatter=True)
+    m.box('waist', .6, 11, -3.1, 3.2, 5.0, .9, 'shadow', rivets=True)
+    m.both('waist', -1.2, 0, -2.4, 1.2, 7, 4.8, 'shadow', rot=(0, 0, .12), at=(-4.3, 10.5, 0))
     return m
 
 def gekko():
-    """Moonlight dragoon: swept wings, horned pauldrons, a long war cape."""
+    """Moonlit dragoon: winged helm with a blade crest, upswept pauldrons, full war cape."""
     m = Model('gekko', ARMOR_BONES)
-    base_armor(m, 'steel', 'dark_red', 'lacquer', 'lacquer')
+    base_armor(m, 'steel', 'lacquer', 'lacquer', 'lacquer')
+    m.box('body', -1.1, 1.4, -4.2, 2.2, 2.6, .9, 'glow')
     m.box('head', -4, -8, -4, 8, 4.4, 8, 'steel', .8, rivets=True)
-    m.both('head', -4.8, -3.8, -4.4, 2.6, 4, 7.6, 'steel')                           # cheek guards
-    m.box('head', -1, -5, -5.6, 2, 4, 1, 'steel')                                    # nose guard
-    m.box('head', -1, -10.6, -5, 2, 2, 10, 'crimson', rot=(0, 0, 0))                 # crest
-    m.box('head', -1, -11.6, -2, 2, 1.2, 8, 'crimson')
-    m.box('head', -.8, -10.4, 5, 1.6, 6, 2, 'red_cloth', tatter=True)
-    for i, (length, lift) in enumerate(((8, .35), (7, .6), (5.5, .85))):             # wings
-        m.both('head', -.7, -.8 + i * .2, 0, 1, 1.8, length, 'gold' if i == 0 else 'steel', rot=(lift, -.22, 0), at=(-5, -5.6 + i * 1.3, -1))
+    m.both('head', -4.8, -3.8, -4.6, 2.4, 4.4, 7.6, 'steel', rivets=True)
+    m.box('head', -.8, -5, -5.6, 1.6, 4, .9, 'gold')
+    m.box('head', -.7, -14.6, -5.4, 1.4, 6, 1.6, 'crimson')                            # blade crest
+    m.box('head', -.5, -16.2, -5.2, 1.0, 1.8, 1.0, 'glow')
+    m.box('head', -1, -10.4, -4, 2, 1.8, 9, 'gold')
+    for i, (length, lift) in enumerate(((10, .5), (8.6, .82), (7, 1.12), (5, 1.4))):   # wings
+        m.both('head', -.4, -1.6, 0, .8, 3.2 - i * .3, length, 'gold' if i == 0 else 'steel', rot=(lift, -.5, 0), at=(-5.2, -4.6 + i * .5, -1.5 + i * .3))
     for i in range(2):
-        m.both('right_arm', -4.8 - i * .6, -3.4 + i * 2.4, -3, 4.6, 2.6, 6, 'steel', rot=(0, 0, .2 + i * .1), rivets=True)
-    m.both('right_arm', -1.2, -5, -.7, 1.4, 5, 1.4, 'crimson', rot=(0, 0, -.55), at=(-3.4, -1.6, 0))  # shoulder horn
-    m.box('body', -4.6, -.6, 2.4, 9.2, 2, 1.4, 'gold', emblem=.8, emblem_face='back')
-    m.box('body', -4.4, .8, 3, 8.8, 21, .8, 'red_cloth', rot=(.16, 0, 0), hem=True, emblem=2.6, emblem_face='back')
-    m.both('right_leg', -1.1, 0, -2.6, 1.1, 5.6, 5.2, 'steel', rot=(0, 0, .1), at=(-2.2, -1.4, 0), rivets=True)
-    m.both('right_leg', -.1, -.6, -3.5, 2.0, 6.0, .7, 'red_cloth', hem=True)          # split tabard
-    m.both('right_boot', -1, -.5, 0, 1, 1.4, 4, 'gold', rot=(.5, 0, 0), at=(-1.8, 8, 2.4))
+        m.both('right_arm', -5.0 - i * .7, -3.6 + i * 2.5, -3.2, 5.2, 2.6, 6.4, 'steel', rot=(0, 0, .2 + i * .1), rivets=True)
+    m.both('right_arm', -1.2, -6.4, -.8, 1.5, 6.6, 1.6, 'steel', rot=(0, 0, -.55), at=(-4.6, -1.8, 0))   # upswept point
+    m.both('right_arm', -.9, -4.6, -.6, 1.2, 4.6, 1.2, 'gold', rot=(0, 0, -.85), at=(-6.4, -.6, 0))
+    m.box('cape', -5, -.6, 0, 10, 2, 1.4, 'gold', emblem=.8, emblem_face='back')
+    m.box('cape', -4.8, .8, .6, 9.6, 14, .7, 'red_cloth', emblem=3.0, emblem_face='back')
+    m.box('cape', -5.4, 14.6, .65, 10.8, 7.6, .7, 'red_cloth', hem=True, tatter=True)
+    m.box('waist', -1.8, 11.6, -3.5, 3.6, 8.6, .8, 'red_cloth', hem=True, emblem=1.2)
+    m.both('right_leg', -1.2, 0, -2.6, 1.2, 6.2, 5.2, 'steel', rot=(0, 0, .14), at=(-2.2, -1.4, 0), rivets=True)
+    m.both('right_leg', -.6, -1.0, -3.7, 2.6, 5.0, .9, 'steel', rivets=True)
+    m.both('right_boot', -1, -.6, 0, 1, 1.4, 4.4, 'gold', rot=(.55, 0, 0), at=(-2.2, 7.4, 2.2))
+    m.both('right_boot', -.6, -3, -.6, 1.2, 3.4, 1.2, 'steel', rot=(0, 0, -.6), at=(-2.6, 8, -1.6))
     return m
 
 def shingetsu():
-    """New-moon reaper: deep cowl, bone ribs, ragged mantle."""
+    """New-moon reaper: tall cowl, skull mask, bone ribs and pauldrons, shredded shroud."""
     m = Model('shingetsu', ARMOR_BONES)
-    base_armor(m, 'lacquer', 'leather', 'cloth', 'cloth')
-    m.box('head', -4, -8, -4, 8, 2, 8, 'cloth', 1.1)
+    base_armor(m, 'grave', 'leather', 'cloth', 'cloth', trim='bone')
+    m.box('head', -4, -8, -4, 8, 2, 8, 'grave', 1.1)
     m.box('head', -4, -6.4, 2, 8, 7, 2, 'cloth', 1.1)
-    m.both('head', -5.6, -7.4, -5.2, 1.6, 8.4, 8, 'cloth', rot=(0, 0, .04), tatter=True)
-    m.box('head', -5.2, -9.6, -5.8, 10.4, 1.8, 5, 'cloth', rot=(.12, 0, 0))          # cowl overhang
-    m.box('head', -3, -9.6, 2.4, 6, 2, 4, 'cloth', rot=(-.45, 0, 0))
-    m.box('head', -2.6, -7.6, -6.1, 5.2, 1.8, .8, 'bone', emblem=.8)
-    m.both('head', -3.2, -3.4, -4.9, 2.2, 1, .6, 'glow')                             # ember eyes
-    m.both('head', -1, -4.4, -.6, 1.2, 4.6, 1.2, 'bone', rot=(0, 0, -.7), at=(-4.6, -7.2, -1))
-    for i in range(3):                                                               # ribs
-        m.both('body', -4.3, 2.2 + i * 2.3, -3.4, 3.6, 1, 1, 'bone', rot=(0, 0, 0))
-    m.box('body', -.6, 1.4, -3.6, 1.2, 7.6, 1, 'bone')
-    m.box('body', -5.6, -1, -3.4, 11.2, 3, 6.8, 'cloth', tatter=True)                # mantle
-    for x, w, length, lean in ((-5, 3, 19, .22), (-1.8, 3.6, 22, .18), (2, 3, 17, .26)):
-        m.box('body', x, .6, 3, w, length, .6, 'cloth', rot=(lean, 0, 0), tatter=True)
-    m.both('right_arm', -4.2, -3.2, -2.8, 4.4, 2.8, 5.6, 'bone', rot=(0, 0, .16))
+    m.both('head', -5.6, -7.4, -5.2, 1.6, 8.6, 8, 'grave', tatter=True)
+    m.box('head', -5.2, -9.8, -5.8, 10.4, 1.8, 5, 'grave', rot=(.1, 0, 0))
+    m.box('head', -3.2, -11.6, -2.4, 6.4, 2, 6, 'grave', rot=(-.2, 0, 0))
+    m.box('head', -1.8, -13.0, 1.2, 3.6, 1.8, 4, 'cloth', rot=(-.45, 0, 0))
+    m.box('head', -3.6, -6.8, -5.0, 7.2, 5.0, .9, 'bone')                              # skull mask
+    m.box('head', -2.4, -1.8, -5.0, 4.8, 2.0, .9, 'bone')
+    m.both('head', -2.9, -5.3, -5.25, 2.2, 1.6, .4, 'void')
+    m.both('head', -2.3, -4.9, -5.45, 1.1, .8, .3, 'glow')
+    m.box('head', -.45, -3.3, -5.25, .9, 1.2, .4, 'void')
+    for x in (-1.7, -.6, .5, 1.3): m.box('head', x, -1.6, -5.25, .35, 1.6, .3, 'void')
+    for i in range(4):
+        m.both('body', -4.4 + i * .25, 1.0 + i * 1.6, -3.9, 3.8 - i * .25, .9, .8, 'bone', rot=(0, 0, 0))
+    m.box('body', -.6, .6, -4.1, 1.2, 8, .8, 'bone')
+    m.box('body', -5.4, -1.2, -3.0, 10.8, 2.4, 6.4, 'cloth', tatter=True)
+    m.both('right_arm', -5.0, -3.8, -3.0, 5.4, 2.6, 6.0, 'bone', rot=(0, 0, .2), rivets=True)
     for k in range(3):
-        m.both('right_arm', -4.4, -3 + k * .2, -2 + k * 1.8, .9, 2.8, .9, 'bone', rot=(0, 0, .75))
-    for k in range(5):                                                               # hanging chain
-        m.box('waist', 3.6 - (k % 2) * .4, 10.6 + k * 1.3, -3.6, 1 + (k % 2) * .8, 1.6, .8, 'steel')
-    m.both('waist', -4.8, 11, -2.8, 4, 9, .8, 'cloth', tatter=True)
-    m.box('waist', -4, 11, 2.4, 8, 10, .8, 'cloth', tatter=True)
+        m.both('right_arm', -.55, -3.6 + k * .5, -.55, 1.1, 3.8 - k * .5, 1.1, 'bone', rot=(0, 0, -1.0 + k * .12), at=(-5.0 - k * .3, -1.6, -2.0 + k * 2.0))
+    for k in range(6):
+        m.box('waist', 3.4 - (k % 2) * .4, 10.6 + k * 1.3, -3.7, 1 + (k % 2) * .8, 1.6, .8, 'steel')
+    m.both('waist', -4.8, 11, -3.0, 4.2, 10, .7, 'cloth', tatter=True)
+    m.box('waist', -4, 11, 2.3, 8, 6, .7, 'cloth', tatter=True)
+    m.box('cape', -4.8, -.4, .4, 9.6, 12, .7, 'grave', emblem=2.6, emblem_face='back')
+    for x, w, length in ((-6.2, 4.0, 12), (-2.0, 4.2, 14), (2.4, 3.8, 10)):
+        m.box('cape', x, 11.6, .45, w, length, .6, 'cloth', tatter=True)
     return m
 
 def kaiki():
-    """Eclipse juggernaut: horned great helm and a moon core set in heavy plate."""
+    """Eclipse juggernaut: horned great helm, towering spiked pauldrons, a moon core and a war cape."""
     m = Model('kaiki', ARMOR_BONES)
-    base_armor(m, 'lacquer', 'crimson', 'steel', 'lacquer')
-    m.box('head', -4, -8, -4, 8, 8, 1, 'lacquer', 1.0, rivets=True)                  # face plate
+    base_armor(m, 'lacquer', 'crimson', 'lacquer', 'lacquer')
+    m.box('head', -4, -8, -4, 8, 8, 1, 'lacquer', 1.0, rivets=True)
     m.box('head', -4, -8, -2, 8, 8, 6, 'lacquer', 1.0)
-    m.box('head', -3.8, -5, -5.5, 7.6, 1.1, .6, 'glow')                              # visor slit
+    m.box('head', -3, -10.4, -4, 6, 2, 7.4, 'lacquer', .2, rivets=True)
+    m.box('head', -3.8, -5, -5.5, 7.6, 1.1, .6, 'glow')
     m.box('head', -.6, -4, -5.6, 1.2, 4, .8, 'glow')
-    m.box('head', -1.2, -10, -5.6, 2.4, 4.6, 11, 'crimson', rivets=True)
-    for side in (0,):
-        m.both('head', -4.4, -1.2, -1.2, 4.6, 2.4, 2.4, 'gold', at=(-4.6, -7, 0), rot=(0, 0, .25))
-        m.both('head', -1.2, -4.8, -1, 2.2, 4.8, 2, 'bone', at=(-8.8, -8, 0), rot=(0, 0, -.25))
-        m.both('head', -.8, -3.4, -.7, 1.4, 3.4, 1.4, 'bone', at=(-9.9, -12.2, 0), rot=(0, 0, .3))
-    m.box('body', -5, -.4, -3.6, 10, 7, 2, 'lacquer', rivets=True)
-    m.box('body', -2.4, 1, -4.6, 4.8, 4.8, 1, 'gold')
-    m.box('body', -1.6, 1.8, -5.0, 3.2, 3.2, .8, 'moon')
-    m.box('body', -3.6, 1, 2.8, 7.2, 8, 2, 'steel', runes=True)
-    m.both('right_arm', -7, -5, -4, 7, 5, 8, 'lacquer', rot=(0, 0, .12), rivets=True)
-    m.both('right_arm', -7.4, -5.8, -4.4, 7.6, 1.4, 8.8, 'gold', rot=(0, 0, .12))
-    m.both('right_arm', -6.6, -.4, -3.4, 4, 2.6, 6.8, 'crimson', rot=(0, 0, .2))
-    for z in (-2.6, 1):
-        m.both('right_arm', -5.6, -9, z, 1.6, 3.4, 1.6, 'bone', rot=(0, 0, -.2))
-    m.both('right_arm', -4, 4.6, -3, 5, 6, 6, 'lacquer', .1, rivets=True)            # gauntlets
-    m.both('right_leg', -.6, -.8, -3.7, 2.5, 6.2, 1.1, 'crimson', rivets=True)        # split tasset, front
-    m.both('right_leg', -2, -.8, 2.3, 3.9, 5.8, 1.0, 'lacquer', rivets=True)          # and back
-    m.both('right_leg', -1.4, 0, -2.8, 1.4, 6.4, 5.6, 'lacquer', rot=(0, 0, .1), at=(-2.2, -1.4, 0), rivets=True)
-    m.both('right_boot', -2.8, 7.4, -3, 5.4, 4.8, 6, 'lacquer', rivets=True)
+    m.box('head', -.7, -11.2, -4.6, 1.4, 1.4, 9, 'gold')
+    m.both('head', -4.8, -1.3, -1.3, 5, 2.6, 2.6, 'bone', at=(-4.4, -6.6, 0), rot=(0, 0, .28))     # great horns
+    m.both('head', -1.2, -5.2, -1.0, 2.2, 5.4, 2.0, 'bone', at=(-8.9, -7.8, 0), rot=(0, 0, -.22))
+    m.both('head', -.7, -3.8, -.6, 1.3, 3.8, 1.2, 'bone', at=(-10.2, -12.6, 0), rot=(0, 0, .28))
+    m.box('body', -5.2, -.6, -4.0, 10.4, 6.8, 1.6, 'lacquer', rivets=True)
+    m.box('body', -2.6, .6, -4.8, 5.2, 5.2, .8, 'gold', rivets=True)
+    m.box('body', -1.8, 1.4, -5.2, 3.6, 3.6, .6, 'void', emblem=1.5)
+    m.both('right_arm', -7.6, -5.2, -4.2, 7.4, 4.8, 8.4, 'lacquer', rot=(0, 0, .16), rivets=True)
+    m.both('right_arm', -8.0, -5.9, -4.5, 8.0, 1.3, 9.0, 'gold', rot=(0, 0, .16))
+    m.both('right_arm', -7.0, -.6, -3.6, 4.4, 2.6, 7.2, 'lacquer', rot=(0, 0, .24), rivets=True)
+    for z, h in ((-3.0, 4.6), (1.2, 3.6)):
+        m.both('right_arm', -.8, -h, -.8, 1.6, h, 1.6, 'bone', rot=(0, 0, -.35), at=(-5.6, -5.4, z + .8))
+    m.both('right_arm', -4.2, 4.4, -3.1, 5.2, 6.2, 6.2, 'lacquer', .1, rivets=True)
+    m.box('waist', -2.0, 11.4, -3.7, 4.0, 7.6, .9, 'red_cloth', hem=True, emblem=1.5)
+    m.both('right_leg', -.9, -.8, -3.8, 2.8, 6.4, 1.1, 'lacquer', rivets=True)
+    m.both('right_leg', -2, -.8, 2.3, 3.9, 5.8, 1.0, 'lacquer', rivets=True)
+    m.both('right_leg', -1.6, 0, -2.9, 1.6, 6.6, 5.8, 'lacquer', rot=(0, 0, .12), at=(-2.2, -1.4, 0), rivets=True)
+    m.both('right_boot', -2.8, 7.4, -3.2, 5.4, 4.8, 6.2, 'lacquer', rivets=True)
+    m.box('cape', -6, -.8, .2, 12, 2.2, 1.4, 'gold', emblem=.9, emblem_face='back')
+    m.box('cape', -5.8, .8, .9, 11.6, 14, .8, 'red_cloth', emblem=3.4, emblem_face='back')
+    m.box('cape', -6.4, 14.6, .95, 12.8, 7.6, .8, 'red_cloth', hem=True, tatter=True)
     return m
 
 # ================================================================ bosses
