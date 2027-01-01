@@ -1,4 +1,4 @@
-# The Vigil (Minecraft Java 1.20.1, Forge)
+# The Drenched (Minecraft Java 1.20.1, Forge)
 
 **Status: compiles successfully, not yet playtested.**
 

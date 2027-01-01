@@ -7,100 +7,64 @@ random.seed(13)
 RES = "src/main/resources/assets/vigil"
 for d in (RES+"/geo", RES+"/animations", RES+"/textures/entity", RES+"/textures/gui", "art"):
     os.makedirs(d, exist_ok=True)
-TW = TH = 512
-DENSITY = 4  # texels per model pixel
+TW = TH = 256
+DENSITY = 2  # chunky, vanilla-looking pixels
 
 bones = {}
 def bone(name, parent, pivot):
     bones[name] = dict(name=name, parent=parent, pivot=list(pivot), cubes=[])
-def cube(b, origin, size, kind="skin", rot=None, pivot=None):
-    if rot and pivot is None: pivot = [origin[i]+size[i]/2 for i in range(3)]
+def cube(b, origin, size, kind="cloth", rot=None, pivot=None):
     bones[b]["cubes"].append(dict(origin=list(origin), size=list(size), kind=kind, rot=rot, pivot=pivot))
-def limb(b, cx, cz, y0, y1, thick):
-    """A gaunt limb: knobby ends and a starved middle."""
-    h = y1-y0
-    for a, z, t in ((0,.22,thick), (.2,.62,thick*.65), (.8,.2,thick*.95)):
-        cube(b, (cx-t/2, y0+h*a, cz-t/2), (t, h*z+.1, t))
-    cube(b, (cx-thick*.15+.35, y0+h*.1, cz-thick*.55), (.35, h*.8, .35), "sinew")
 
+# The Drenched: a hooded, soaked thing with a curved grin
 bone("root", None, (0,0,0))
-bone("hips", "root", (0,24,0))
-cube("hips", (-3.5,22.5,-1.5), (7,2,3)); cube("hips", (-1.5,21,-1), (3,2,2), "sinew")
+bone("hips", "root", (0,24,0)); cube("hips", (-4,22,-2), (8,3,4))
 for s, n in ((1,"l"), (-1,"r")):
     x = 3*s
-    bone("leg_"+n, "hips", (x,23,0)); limb("leg_"+n, x, 0, 12, 23.5, 2.6)
-    bone("shin_"+n, "leg_"+n, (x,12,0)); limb("shin_"+n, x, 0, 1, 12.5, 2.3)
-    bone("foot_"+n, "shin_"+n, (x,1,0)); cube("foot_"+n, (x-1.5,0,-3), (3,1.2,4))
-    for i in (-1.5,-.4,.7):
-        cube("foot_"+n, (x+i,.2,-6.5), (.8,.8,3.8)); cube("foot_"+n, (x+i+.15,-.1,-8), (.5,.5,1.8), "claw", rot=[-18,0,0])
-
+    bone("leg_"+n, "hips", (x,23,0)); cube("leg_"+n, (x-2,11,-2), (4,12,4))
+    bone("shin_"+n, "leg_"+n, (x,12,0)); cube("shin_"+n, (x-1,1,-1), (2,11,2), "skin")
+    cube("shin_"+n, (x-2,6,-2), (4,6,4)); cube("shin_"+n, (x-2,4,-2), (1,2,1), "wet"); cube("shin_"+n, (x+1,3,1), (1,3,1), "wet")
+    bone("foot_"+n, "shin_"+n, (x,1,0)); cube("foot_"+n, (x-2,0,-4), (4,2,6), "skin")
 bone("torso", "hips", (0,24,0))
-for k in range(8): cube("torso", (-1.1,24+k*1.9,.2), (2.2,1.4,2.2), "sinew")
-cube("torso", (-2.5,31,-1), (5,8,3), "void")
-for i, (y, w) in enumerate(((31,4.5), (32.8,5.5), (34.6,6.2), (36.4,6.2))):
-    for s in (1,-1):   # curved ribs: front segment plus a swept-back side
-        cube("torso", (.4 if s>0 else -w*.75-.4, y, -2.2), (w*.75,.9,.8), "rib", rot=[0,0,s*9])
-        cube("torso", (w*.75-.1 if s>0 else -w*.75-.8, y+.4*i/2, -2), (.9,.9,3.6), "rib", rot=[0,-s*12,0])
-cube("torso", (-.6,31,-2.6), (1.2,7.5,.8), "rib")
-cube("torso", (-6,37.8,-1), (12,2.2,3.4))
-for k, y in enumerate((27,29.5,32,34.5,37,39)):
-    cube("torso", (-.5,y,2.2), (1,1,2+k%3), "claw", rot=[-32,0,0])
-
+cube("torso", (-5,24,-2), (10,10,5)); cube("torso", (-6,34,-3), (12,6,7))
+for x, ln in ((-5,7),(-2,11),(1,5),(4,9)): cube("torso", (x,34-ln,-3), (1,ln,1), "wet")
 for s, n in ((1,"l"), (-1,"r")):
-    x = 6.5*s
-    bone("arm_"+n, "torso", (x,39,1)); cube("arm_"+n, (x-1.7,37.4,-.7), (3.4,3,3.4))
-    limb("arm_"+n, x, 1, 25.5, 39, 2.4)
-    bone("fore_"+n, "arm_"+n, (x,26,1)); limb("fore_"+n, x, 1, 11, 26.5, 2.2)
-    cube("fore_"+n, (x-.4,24.5,2), (.8,.8,3.5), "claw", rot=[35,0,0])
-    bone("hand_"+n, "fore_"+n, (x,11,1)); cube("hand_"+n, (x-1.8,9,0), (3.6,2.6,1.6))
-    for i, ln in zip((-1.8,-.8,.2,1.2), (6,8,9,7)):
-        spread = (i+.3)*4
-        cube("hand_"+n, (x+i,9-ln,.3), (.7,ln+.2,.7), rot=[0,0,spread], pivot=[x+i+.35,9,.65])
-        cube("hand_"+n, (x+i+.1,9-ln-3.5,.4), (.45,3.8,.45), "claw", rot=[14,0,spread], pivot=[x+i+.35,9,.65])
-    cube("hand_"+n, (x-s*2.4,5,-.6), (.8,5,.8), "claw", rot=[-20,0,-s*25])
-
-bone("neck", "torso", (0,39,1))
-for k in range(5): cube("neck", (-1+(.35 if k%2 else -.35),39+k*1.3,0), (2,1.5,2), "sinew")
-for x in (-1.6,1.2): cube("neck", (x,39,-.3), (.5,6.5,.5), "sinew")
+    x = 7*s
+    bone("arm_"+n, "torso", (x,39,1)); cube("arm_"+n, (x-2,28,-1), (4,13,4))
+    bone("fore_"+n, "arm_"+n, (x,28,1)); cube("fore_"+n, (x-1,14,0), (2,14,2), "skin"); cube("fore_"+n, (x-2,23,-1), (4,5,4))
+    bone("hand_"+n, "fore_"+n, (x,14,1)); cube("hand_"+n, (x-2,11,0), (4,3,2), "skin")
+    for i, ln in zip((-2,-.75,.5,1.75), (7,9,10,7)):
+        cube("hand_"+n, (x+i-.1,11-ln,.5), (.9,ln,1), "skin"); cube("hand_"+n, (x+i,9-ln,.6), (.7,2,.7), "claw")
+bone("neck", "torso", (0,39,1)); cube("neck", (-2,39,-1), (4,4,3), "skin")
 
 bone("head", "neck", (0,45,1))
-bone("jaw", "head", (0,47,3))
-COLS = [x+.5 for x in range(-8,8)]
-def upper(x): return 45 + 5.5*(abs(x)/7.5)**2.2
-def lower(x): return 39.5 + 10*(abs(x)/7.5)**2.6
-for c in COLS:
-    t = abs(c)/7.5; u, l = upper(c), lower(c)
-    top = 60 - 5*t**3; front = -4.6 + 2.2*t**3
-    cube("head", (c-.5,u,front), (1,top-u,9-3*t**2), "head")
-    cube("head", (c-.5,u-.2,front-.35), (1,.9,.5), "gum")
-    cube("head", (c-.5,l,front+2.2), (1,u-l+.2,.6), "void")
-    for k, off in enumerate((-.45,.05)):
-        ln = min(random.uniform(1.3,3.4), u-l+.6)
-        cube("head", (c+off,u-ln,front-.3), (.4,ln,.4), "tooth", rot=[random.uniform(-9,6),0,random.uniform(-7,7)])
-    cube("jaw", (c-.5,l-1.8,front+.1), (1,1.8,6.5-2*t), "head")
-    cube("jaw", (c-.5,l-.5,front-.2), (1,.8,.5), "gum")
-    for off in (-.2,.3):
-        ln = min(random.uniform(1,3), u-l+.4)
-        cube("jaw", (c+off-.2,l,front), (.38,ln,.38), "tooth", rot=[random.uniform(-6,9),0,random.uniform(-9,9)])
+bone("jaw", "head", (0,46,3))
+for i, x in enumerate(range(-6,6)):
+    t = abs(x+.5)/5.5
+    up, low = 46+round(4*t**2), 42+round(7*t**2.6)
+    cube("head", (x,up,-4), (1,55-up,8), "skin")
+    cube("head", (x,up,-4.3), (1,1,.4), "gum")
+    cube("head", (x,low,-2), (1,up-low,1), "void")
+    ln = min([4,2,3,1.5,3.5,2][i%6], up-low+.5)
+    cube("head", (x+.15,up-ln,-4.5), (.7,ln,.6), "tooth")
+    cube("jaw", (x,low-2,-4), (1,2,6), "skin")
+    cube("jaw", (x,low-1,-4.3), (1,1,.4), "gum")
+    ln = min([1.5,3,2,3.5,1,2.5][i%6], up-low)
+    if ln >= 1 and x < 5: cube("jaw", (x+.65,low,-4.1), (.7,ln,.5), "tooth")
 for s in (1,-1):
-    cube("jaw", (s*6.5-1,44,0), (2,6,2), "sinew")
-    # sunken eyes: black pit, pinprick pupil, heavy brow
-    cube("head", (s*3.4-2,51,-4.9), (4,3.6,.5), "void", rot=[0,0,s*10])
-    cube("head", (s*3.1-.4,52.4,-5.2), (.8,.8,.4), "eye")
-    cube("head", (s*3.6-2.4,54.4,-5.5), (4.8,1.2,1.4), "head", rot=[0,0,-s*17])
-    cube("head", (s*3.4-1.8,50.2,-5.1), (3.6,.8,.7), "head", rot=[0,0,-s*8])
-cube("head", (-1,50,-5.2), (.6,1.6,.5), "void"); cube("head", (.4,50,-5.2), (.6,1.6,.5), "void")
-# thin wet hair
-for i in range(46):
-    s = random.choice((1,-1)); x = s*random.uniform(2.5,7.8); z = random.uniform(-3.5,4.5)
-    if abs(x) < 6.5 and z < 1: z = random.uniform(1.5,4.8)
-    top = 59.5 - 5*(abs(x)/7.5)**3; ln = random.uniform(9,21)
-    cube("head", (x,top-ln,z), (.28,ln,.28), "hair", rot=[random.uniform(-5,5),0,s*random.uniform(-2,6)], pivot=[x,top,z])
+    cube("head", (s*3-1.5,51,-4.4), (3,3,.5), "void")
+    cube("head", (s*3-.5,52,-4.7), (1,1,.4), "eye")
+# hood
+cube("head", (-8,42,-5), (2,15,10)); cube("head", (6,42,-5), (2,15,10))
+cube("head", (-6,55,-5), (12,2,10)); cube("head", (-7,40,4), (14,17,2)); cube("head", (-6,57,-3), (12,1,8), "wet")
+for s in (-8,7):
+    cube("head", (s,37,-5), (1,5,2), "wet"); cube("head", (s,39,1), (1,3,3))
+for x, ln in ((-5,2),(-1,1),(3,3)): cube("head", (x,55-ln,-5), (1,ln,1))
 
-# ---------------- texture atlas (per-face UVs, 4 texels per model pixel) ----------------
+# ---------------- flat pixel textures ----------------
 tex = Image.new("RGBA", (TW,TH), (0,0,0,0)); glow = Image.new("RGBA", (TW,TH), (0,0,0,0))
-PAL = dict(skin=(58,54,54), sinew=(66,30,30), rib=(132,118,100), claw=(24,18,16), head=(150,140,132),
-           gum=(104,16,20), void=(7,0,1), tooth=(214,200,158), hair=(12,10,11), eye=(255,250,225))
+PAL = dict(cloth=(40,40,44), wet=(58,66,80), skin=(112,94,80), gum=(112,16,20), void=(8,0,1),
+           tooth=(222,206,160), claw=(22,18,16), eye=(255,248,220))
 def dims(c, f):
     w,h,d = c["size"]
     return {"north":(w,h),"south":(w,h),"east":(d,h),"west":(d,h),"up":(w,d),"down":(w,d)}[f]
@@ -112,44 +76,17 @@ for c,f in sorted(allf, key=lambda cf: -texels(cf)[1]):
     if cx+w > TW: cx, cy, rowh = 0, cy+rowh, 0
     c.setdefault("uv",{})[f] = (cx,cy,w,h); cx += w; rowh = max(rowh,h)
 assert cy+rowh <= TH, f"atlas full {cy+rowh}"
-def clamp(v): return max(0,min(255,int(v)))
-def shade(col,k): return tuple(clamp(v*k) for v in col)+(255,)
+def shade(col,k): return tuple(max(0,min(255,int(v*k))) for v in col)+(255,)
 for c,f in allf:
     x,y,w,h = c["uv"][f]; kind = c["kind"]
-    blot = [[random.uniform(.6,1.18) for _ in range(h//6+2)] for _ in range(w//6+2)]
     for i in range(w):
         for j in range(h):
-            fi, fj = i/6, j/6; a, b = int(fi), int(fj); u, v = fi-a, fj-b
-            k = ((blot[a][b]*(1-u)+blot[a+1][b]*u)*(1-v) + (blot[a][b+1]*(1-u)+blot[a+1][b+1]*u)*v)
-            k *= random.uniform(.88,1.1)
-            col = PAL[kind]
-            if kind == "tooth":
-                g = j/max(1,h-1); k = random.uniform(.93,1.05) * (.72 + .28*min(1, 2.2*min(g,1-g)+.4))
-            if kind in ("void","eye","hair"): k = random.uniform(.9,1.1)
-            tex.putpixel((x+i,y+j), shade(col,k))
-    if kind in ("head","skin") and w > 2 and h > 4:   # veins and splits
-        for _ in range(max(1, w*h//260)):
-            px, py = random.randrange(w), random.randrange(h)
-            col = random.choice(((58,30,40),(38,28,28),(86,22,24)))
-            for _ in range(random.randint(6,22)):
-                tex.putpixel((x+px,y+py), col+(255,))
-                px = max(0,min(w-1,px+random.choice((-1,0,1)))); py = max(0,min(h-1,py+random.choice((0,1))))
-    for i in range(w):
-        for j in range(h):
-            if kind == "eye": glow.putpixel((x+i,y+j), tex.getpixel((x+i,y+j)))
-            elif kind == "tooth": glow.putpixel((x+i,y+j), shade(tex.getpixel((x+i,y+j))[:3], .22))
-# blood and grime bleeding down from the eyes and the gum line
-for c,f in allf:
-    if f == "north" and c["kind"] == "head" and c["size"][1] > 5:
-        x,y,w,h = c["uv"][f]
-        for _ in range(random.randint(0,3)):
-            px = random.randrange(w); ln = random.randint(6, min(h,26))
-            start = random.choice((h-ln, int(h*.45)))
-            for j in range(start, min(h,start+ln)): tex.putpixel((x+px,y+j), (52,6,10,255))
-        for i in range(w):
-            for j in range(max(0,h-5),h):
-                r,g,b,_ = tex.getpixel((x+i,y+j)); m = (j-(h-5))/5
-                tex.putpixel((x+i,y+j), (clamp(r*(1-m)+90*m), clamp(g*(1-m)+12*m), clamp(b*(1-m)+16*m), 255))
+            k = random.choice((.82,.92,1,1,1.08,1.16))
+            if kind in ("void","eye"): k = 1
+            if kind == "tooth": k = .7 if j in (0,h-1) and h > 2 else random.choice((.95,1,1.04))
+            tex.putpixel((x+i,y+j), shade(PAL[kind],k))
+            if kind == "eye": glow.putpixel((x+i,y+j), shade(PAL[kind],1))
+            elif kind == "tooth": glow.putpixel((x+i,y+j), shade(PAL[kind],.25))
 tex.save(RES+"/textures/entity/vigil.png"); glow.save(RES+"/textures/entity/vigil_glowmask.png")
 
 # ---------------- animations (GeckoLib / Bedrock units: degrees, pixels) ----------------

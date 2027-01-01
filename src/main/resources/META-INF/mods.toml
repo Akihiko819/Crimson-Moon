@@ -5,7 +5,7 @@ license="All Rights Reserved"
 [[mods]]
 modId="vigil"
 version="1.0.0"
-displayName="The Vigil"
+displayName="The Drenched"
 description="It watches you for a few days. Then it stops watching."
 
 [[dependencies.vigil]]
