@@ -101,6 +101,14 @@ for ex, ey in ((7,8),(16,8)):                                # pinprick pupils, 
     x,y,w,h = north("face"); paint("face",ex,ey,PAL["eye"]); glow.putpixel((x+ex,y+ey), PAL["eye"]+(255,))
 tex.save(RES+"/textures/entity/vigil.png"); glow.save(RES+"/textures/entity/vigil_glowmask.png")
 
+# shrink the head to about a player's (8 px in game, after the renderer's 0.82 scale)
+def shrink(p): return [p[0]*.625, 40+(p[1]-40)*.625, p[2]*.625]
+for n in ("head","jaw"):
+    bones[n]["pivot"] = shrink(bones[n]["pivot"])
+    for c in bones[n]["cubes"]:
+        c["origin"] = shrink(c["origin"]); c["size"] = [v*.625 for v in c["size"]]
+        if c["pivot"]: c["pivot"] = shrink(c["pivot"])
+
 # ---------------- animations (GeckoLib / Bedrock units: degrees, pixels) ----------------
 def a(length, loop, **tracks): return dict(length=length, loop=loop, tracks=tracks)
 def R(*k): return ("rotation", {t:list(v) for t,v in k})
@@ -265,13 +273,13 @@ for name, t in (("idle",3.0),("peek",2.5),("chase",.15),("crawl",.1),("climb",.1
 sheet = Image.new("RGB", (1760,1200))
 for i,n in enumerate(("idle","peek","chase","scream","crawl","climb","attack")):
     sheet.paste(Image.open(f"art/{n}.png").convert("RGB"), (440*(i%4), 600*(i//4)))
-pose("scream",.6); look((.6,-4.6,3.0), (0,0,2.95), 70); render("art/face.png", 440, 600)
+pose("scream",.6); look((.5,-3.6,2.7), (0,0,2.6), 70); render("art/face.png", 440, 600)
 sheet.paste(Image.open("art/face.png").convert("RGB"), (1320,600))
 sheet.save("art/preview_sheet.png")
 pose("scream", .6)
 bpy.context.view_layer.update()
 hp = objs["head"].matrix_world.translation.copy()
-look(hp+Vector((0,-3.1,.05)), hp+Vector((0,0,.3)), 55)
+look(hp+Vector((0,-2.1,0)), hp+Vector((0,0,.12)), 55)
 render(RES+"/textures/gui/jumpscare.png", 512, 512, True)
 pose("idle", 0)
 # keyframed actions inside the .blend, one scene marker per animation
