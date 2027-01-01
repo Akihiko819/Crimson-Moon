@@ -1,16 +1,10 @@
 # The Vigil (Minecraft Java 1.20.1, Forge)
 
-**Status: not yet compiled or playtested.** The build step below is the first real test.
+**Status: compiles successfully, not yet playtested.**
 
-## Get the .jar (free, no programming)
-1. Make a GitHub account, then create a new repository.
-2. Unzip this project and upload its contents ("Add file > Upload files").
-   The `.github` folder is hidden on some computers. If it doesn't upload, use
-   "Add file > Create new file", name it `.github/workflows/build.yml`, and paste the file's contents.
-3. Open the **Actions** tab, wait for "Build mod" to finish, and download **vigil-jar**.
-4. If it fails (red X), copy the error lines from the log so they can be fixed.
-
-(Alternative: install JDK 17 and Gradle 8.8, then run `gradle build`. The jar lands in `build/libs`.)
+## Download
+Open the `download` folder, click the `.jar`, then click the download button.
+GitHub rebuilds it after every push.
 
 ## Install
 1. Install Forge for Minecraft 1.20.1 (47.3.0 or newer).
