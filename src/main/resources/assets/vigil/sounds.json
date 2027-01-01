@@ -1,0 +1,82 @@
+{
+ "breath": {
+  "subtitle": "subtitles.vigil.breath",
+  "sounds": [
+   "vigil:breath1",
+   "vigil:breath2",
+   "vigil:breath3"
+  ]
+ },
+ "click": {
+  "subtitle": "subtitles.vigil.click",
+  "sounds": [
+   "vigil:click1",
+   "vigil:click2",
+   "vigil:click3"
+  ]
+ },
+ "tap": {
+  "subtitle": "subtitles.vigil.tap",
+  "sounds": [
+   "vigil:tap1",
+   "vigil:tap2"
+  ]
+ },
+ "step": {
+  "subtitle": "subtitles.vigil.step",
+  "sounds": [
+   "vigil:step1",
+   "vigil:step2",
+   "vigil:step3",
+   "vigil:step4"
+  ]
+ },
+ "giggle": {
+  "subtitle": "subtitles.vigil.giggle",
+  "sounds": [
+   "vigil:giggle"
+  ]
+ },
+ "jumpscare": {
+  "subtitle": "subtitles.vigil.jumpscare",
+  "sounds": [
+   "vigil:jumpscare"
+  ]
+ },
+ "scream": {
+  "subtitle": "subtitles.vigil.scream",
+  "sounds": [
+   "vigil:scream"
+  ]
+ },
+ "attack": {
+  "subtitle": "subtitles.vigil.attack",
+  "sounds": [
+   "vigil:attack"
+  ]
+ },
+ "hurt": {
+  "subtitle": "subtitles.vigil.hurt",
+  "sounds": [
+   "vigil:hurt"
+  ]
+ },
+ "vanish": {
+  "subtitle": "subtitles.vigil.vanish",
+  "sounds": [
+   "vigil:vanish"
+  ]
+ },
+ "heartbeat": {
+  "subtitle": "subtitles.vigil.heartbeat",
+  "sounds": [
+   "vigil:heartbeat"
+  ]
+ },
+ "omen": {
+  "subtitle": "subtitles.vigil.omen",
+  "sounds": [
+   "vigil:omen"
+  ]
+ }
+}

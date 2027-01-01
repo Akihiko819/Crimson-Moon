@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="vigil"
+version="1.0.0"
+displayName="The Vigil"
+description="It watches you for a few days. Then it stops watching."
+
+[[dependencies.vigil]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.vigil]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.vigil]]
+modId="geckolib"
+mandatory=true
+versionRange="[4.4.9,)"
+ordering="NONE"
+side="BOTH"
