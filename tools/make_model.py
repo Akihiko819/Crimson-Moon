@@ -39,21 +39,13 @@ bone("neck", "torso", (0,39,1)); cube("neck", (-2,39,-1), (4,4,3), "skin")
 
 bone("head", "neck", (0,45,1))
 bone("jaw", "head", (0,46,3))
-for i, x in enumerate(range(-6,6)):
-    t = abs(x+.5)/5.5
-    up, low = 46+round(4*t**2), 42+round(7*t**2.6)
-    cube("head", (x,up,-4), (1,55-up,8), "skin")
-    cube("head", (x,up,-4.3), (1,1,.4), "gum")
-    cube("head", (x,low,-2), (1,up-low,1), "void")
-    ln = min([4,2,3,1.5,3.5,2][i%6], up-low+.5)
-    cube("head", (x+.15,up-ln,-4.5), (.7,ln,.6), "tooth")
-    cube("jaw", (x,low-2,-4), (1,2,6), "skin")
-    cube("jaw", (x,low-1,-4.3), (1,1,.4), "gum")
-    ln = min([1.5,3,2,3.5,1,2.5][i%6], up-low)
-    if ln >= 1 and x < 5: cube("jaw", (x+.65,low,-4.1), (.7,ln,.5), "tooth")
-for s in (1,-1):
-    cube("head", (s*3-1.5,51,-4.4), (3,3,.5), "void")
-    cube("head", (s*3-.5,52,-4.7), (1,1,.4), "eye")
+cube("head", (-6,45,-4), (12,10,8), "face")
+cube("head", (-5,39,-2), (10,6,1), "void")
+cube("jaw", (-6,40,-4), (12,5,6), "chin")
+# sewn-shut mouth: each stitch is split, so the halves tear apart when the jaw drops
+for x, tilt in ((-3.9,12),(-2.4,-8),(-.8,6),(.8,-11),(2.3,9),(3.8,-6)):
+    cube("head", (x-.2,45,-4.4), (.45,1.7,.4), "thread", rot=[0,0,tilt], pivot=[x,45,-4.2])
+    cube("jaw", (x-.2,43.4,-4.4), (.45,1.6,.4), "thread", rot=[0,0,-tilt], pivot=[x,45,-4.2])
 # hood
 cube("head", (-8,42,-5), (2,15,10)); cube("head", (6,42,-5), (2,15,10))
 cube("head", (-6,55,-5), (12,2,10)); cube("head", (-7,40,4), (14,17,2)); cube("head", (-6,57,-3), (12,1,8), "wet")
@@ -64,7 +56,7 @@ for x, ln in ((-5,2),(-1,1),(3,3)): cube("head", (x,55-ln,-5), (1,ln,1))
 # ---------------- flat pixel textures ----------------
 tex = Image.new("RGBA", (TW,TH), (0,0,0,0)); glow = Image.new("RGBA", (TW,TH), (0,0,0,0))
 PAL = dict(cloth=(40,40,44), wet=(58,66,80), skin=(112,94,80), gum=(112,16,20), void=(8,0,1),
-           tooth=(222,206,160), claw=(22,18,16), eye=(255,248,220))
+           tooth=(222,206,160), claw=(22,18,16), eye=(255,248,220), face=(176,170,158), chin=(176,170,158), thread=(20,12,10))
 def dims(c, f):
     w,h,d = c["size"]
     return {"north":(w,h),"south":(w,h),"east":(d,h),"west":(d,h),"up":(w,d),"down":(w,d)}[f]
@@ -87,6 +79,26 @@ for c,f in allf:
             tex.putpixel((x+i,y+j), shade(PAL[kind],k))
             if kind == "eye": glow.putpixel((x+i,y+j), shade(PAL[kind],1))
             elif kind == "tooth": glow.putpixel((x+i,y+j), shade(PAL[kind],.25))
+# paint the face, pixel by pixel (24x20 texels above the mouth, 24x10 below)
+def north(kind): return next(c["uv"]["north"] for b in bones.values() for c in b["cubes"] if c["kind"]==kind)
+def paint(kind, i, j, col):
+    x,y,w,h = north(kind)
+    if 0<=i<w and 0<=j<h: tex.putpixel((x+i,y+j), col+(255,))
+SHADE, DEEP, BLACK = (118,108,102), (62,48,50), (6,2,3)
+for ex, ey, rx, ry in ((6,7,3.4,3.8),(17,8.5,3.0,4.6)):      # two hollows that don't match
+    for i in range(24):
+        for j in range(20):
+            d = ((i-ex)/rx)**2 + ((j-ey)/ry)**2
+            if d < 1: paint("face",i,j,BLACK)
+            elif d < 1.6: paint("face",i,j,DEEP)
+            elif d < 2.3: paint("face",i,j,SHADE)
+for x0, y0, n in ((5,11,9),(7,10,5),(17,13,7),(18,12,4)):    # black running down from them
+    for j in range(y0, min(20,y0+n)): paint("face", x0 + (1 if j > y0+4 else 0), j, DEEP if j > y0+n-3 else BLACK)
+for i in range(4,21):                                        # the closed mouth
+    paint("face",i,19,BLACK); paint("chin",i,0,BLACK); paint("chin",i,1,DEEP if i%3 else SHADE)
+for i,j in ((3,18),(2,17),(21,18),(22,17),(11,0),(11,1),(12,2),(12,3),(2,12),(3,13),(21,3),(22,4)): paint("face",i,j,SHADE)
+for ex, ey in ((7,8),(16,8)):                                # pinprick pupils, both looking inward
+    x,y,w,h = north("face"); paint("face",ex,ey,PAL["eye"]); glow.putpixel((x+ex,y+ey), PAL["eye"]+(255,))
 tex.save(RES+"/textures/entity/vigil.png"); glow.save(RES+"/textures/entity/vigil_glowmask.png")
 
 # ---------------- animations (GeckoLib / Bedrock units: degrees, pixels) ----------------
