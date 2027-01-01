@@ -10,11 +10,11 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.util.Locale;
 
-/** /vigil status | reset | skip | clear | watch | window | scare | hunt  (needs cheats) */
+/** /drenched status | reset | skip | clear | watch | window | scare | hunt  (needs cheats) */
 public class VigilCommand {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
-        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("vigil").requires(s -> s.hasPermission(2));
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("drenched").requires(s -> s.hasPermission(2));
         for (String action : new String[]{"status", "reset", "skip", "clear", "watch", "window", "scare", "hunt"}) {
             root.then(Commands.literal(action).executes(c -> run(c.getSource(), action)));
         }

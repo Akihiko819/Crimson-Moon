@@ -19,7 +19,7 @@ GitHub rebuilds it after every push.
   Turn this off with `breakBlocks = false` (or `/gamerule mobGriefing false`).
 
 ## Testing (enable cheats)
-`/vigil watch` `/vigil window` `/vigil scare` `/vigil hunt` `/vigil skip` `/vigil reset` `/vigil status` `/vigil clear`
+`/drenched watch` `/drenched window` `/drenched scare` `/drenched hunt` `/drenched skip` `/drenched reset` `/drenched status` `/drenched clear`
 
 ## Settings
 `config/vigil-common.toml`: days of watching, time between appearances, turn hunts off.
