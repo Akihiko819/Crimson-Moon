@@ -4,6 +4,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraftforge.common.ForgeSpawnEggItem;
+import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -32,6 +36,10 @@ public class VigilMod {
             () -> EntityType.Builder.of(VigilEntity::new, MobCategory.MONSTER)
                     .sized(0.6F, 1.9F).clientTrackingRange(10).build("vigil"));
 
+    public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, ID);
+    public static final RegistryObject<Item> SPAWN_EGG = ITEMS.register("drenched_spawn_egg",
+            () -> new ForgeSpawnEggItem(VIGIL, 0x28282C, 0xB0AA9E, new Item.Properties()));
+
     public static final RegistryObject<SoundEvent> BREATH = sound("breath");
     public static final RegistryObject<SoundEvent> CLICK = sound("click");
     public static final RegistryObject<SoundEvent> TAP = sound("tap");
@@ -57,6 +65,10 @@ public class VigilMod {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         ENTITIES.register(bus);
         SOUNDS.register(bus);
+        ITEMS.register(bus);
+        bus.addListener((BuildCreativeModeTabContentsEvent e) -> {
+            if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) e.accept(SPAWN_EGG);
+        });
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(VIGIL.get(), VigilEntity.attributes().build()));
         NETWORK.registerMessage(0, JumpscarePacket.class, JumpscarePacket::encode, JumpscarePacket::decode,
                 JumpscarePacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));

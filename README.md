@@ -21,6 +21,9 @@ GitHub rebuilds it after every push.
 ## Testing (enable cheats)
 `/drenched watch` `/drenched window` `/drenched scare` `/drenched hunt` `/drenched skip` `/drenched reset` `/drenched status` `/drenched clear`
 
+## Spawn egg
+In the creative menu under Spawn Eggs. An egg-spawned one stands and stares; hit it in survival and it hunts.
+
 ## Settings
 `config/vigil-common.toml`: days of watching, time between appearances, turn hunts off.
 `config/vigil-client.toml`: turn off the full-screen jumpscare face.

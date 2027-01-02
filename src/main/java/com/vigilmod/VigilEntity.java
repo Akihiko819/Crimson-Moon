@@ -1,6 +1,11 @@
 package com.vigilmod;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -34,7 +39,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 import java.util.UUID;
 
 public class VigilEntity extends Monster implements GeoEntity {
-    public enum Mode { WATCH, WINDOW, SCARE, HUNT }
+    public enum Mode { WATCH, WINDOW, SCARE, HUNT, IDLE }
 
     private static final EntityDataAccessor<Integer> MODE = SynchedEntityData.defineId(VigilEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> CRAWLING = SynchedEntityData.defineId(VigilEntity.class, EntityDataSerializers.BOOLEAN);
@@ -96,6 +101,14 @@ public class VigilEntity extends Monster implements GeoEntity {
         face(player);
     }
 
+    /** Spawn eggs and /summon: it just stands and stares until someone in survival hits it. */
+    @Override
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason,
+                                        SpawnGroupData data, CompoundTag tag) {
+        if (reason == MobSpawnType.SPAWN_EGG || reason == MobSpawnType.COMMAND) entityData.set(MODE, Mode.IDLE.ordinal());
+        return super.finalizeSpawn(level, difficulty, reason, data, tag);
+    }
+
     private void face(Player p) {
         float yaw = (float) (Math.atan2(p.getZ() - getZ(), p.getX() - getX()) * 180 / Math.PI) - 90;
         setYRot(yaw);
@@ -139,6 +152,11 @@ public class VigilEntity extends Monster implements GeoEntity {
             if (leaving-- == 0) discard();
             return;
         }
+        if (mode() == Mode.IDLE) {
+            Player near = level().getNearestPlayer(this, 24);
+            if (near != null) face(near);
+            return;
+        }
         ServerPlayer p = victimPlayer();
         if (p == null) { discard(); return; }
         age++;
@@ -147,6 +165,7 @@ public class VigilEntity extends Monster implements GeoEntity {
             case WINDOW -> window(p);
             case SCARE -> scare(p);
             case HUNT -> hunt(p);
+            case IDLE -> {}  // handled above
         }
     }
 
@@ -231,6 +250,10 @@ public class VigilEntity extends Monster implements GeoEntity {
     public boolean hurt(DamageSource source, float amount) {
         if (source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurt(source, amount);
         if (level().isClientSide || leaving >= 0) return false;
+        if (mode() == Mode.IDLE && source.getEntity() instanceof ServerPlayer attacker && !attacker.isCreative()) {
+            begin(Mode.HUNT, attacker);
+            return false;
+        }
         if (mode() != Mode.HUNT) { leave(); return false; }
         if (!(source.getEntity() instanceof Player)) return false;
         if (getHealth() - amount <= 40) {  // it can't be killed, only driven off

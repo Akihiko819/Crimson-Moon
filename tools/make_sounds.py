@@ -80,5 +80,5 @@ os.makedirs("src/main/resources/assets/vigil/lang", exist_ok=True)
 subs = {"breath":"Something breathes","click":"Wet clicking","tap":"Nails on glass","step":"Bony footsteps","giggle":"Low laughter",
         "jumpscare":"SHRIEK","scream":"The Drenched screams","attack":"The Drenched lunges","hurt":"The Drenched screeches",
         "vanish":"Something leaves","heartbeat":"Your heart pounds","omen":"Dread settles in"}
-lang = {"entity.vigil.vigil":"The Drenched", **{"subtitles.vigil."+k:v for k,v in subs.items()}}
+lang = {"entity.vigil.vigil":"The Drenched", "item.vigil.drenched_spawn_egg":"The Drenched Spawn Egg", **{"subtitles.vigil."+k:v for k,v in subs.items()}}
 json.dump(lang, open("src/main/resources/assets/vigil/lang/en_us.json","w"), indent=1)

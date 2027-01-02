@@ -46,6 +46,8 @@ cube("jaw", (-6,40,-4), (12,5,6), "chin")
 for x, tilt in ((-3.9,12),(-2.4,-8),(-.8,6),(.8,-11),(2.3,9),(3.8,-6)):
     cube("head", (x-.2,45,-4.4), (.45,1.7,.4), "thread", rot=[0,0,tilt], pivot=[x,45,-4.2])
     cube("jaw", (x-.2,43.4,-4.4), (.45,1.6,.4), "thread", rot=[0,0,-tilt], pivot=[x,45,-4.2])
+# raised white pupils, big enough to read from across a field
+for s in (-1,1): cube("head", (s*2.3-.8,50,-4.5), (1.6,1.6,.6), "eye")
 # hood
 cube("head", (-8,42,-5), (2,15,10)); cube("head", (6,42,-5), (2,15,10))
 cube("head", (-6,55,-5), (12,2,10)); cube("head", (-7,40,4), (14,17,2)); cube("head", (-6,57,-3), (12,1,8), "wet")
@@ -78,7 +80,6 @@ for c,f in allf:
             if kind == "tooth": k = .7 if j in (0,h-1) and h > 2 else random.choice((.95,1,1.04))
             tex.putpixel((x+i,y+j), shade(PAL[kind],k))
             if kind == "eye": glow.putpixel((x+i,y+j), shade(PAL[kind],1))
-            elif kind == "tooth": glow.putpixel((x+i,y+j), shade(PAL[kind],.25))
 # paint the face, pixel by pixel (24x20 texels above the mouth, 24x10 below)
 def north(kind): return next(c["uv"]["north"] for b in bones.values() for c in b["cubes"] if c["kind"]==kind)
 def paint(kind, i, j, col):
@@ -97,9 +98,7 @@ for x0, y0, n in ((5,11,9),(7,10,5),(17,13,7),(18,12,4)):    # black running dow
 for i in range(4,21):                                        # the closed mouth
     paint("face",i,19,BLACK); paint("chin",i,0,BLACK); paint("chin",i,1,DEEP if i%3 else SHADE)
 for i,j in ((3,18),(2,17),(21,18),(22,17),(11,0),(11,1),(12,2),(12,3),(2,12),(3,13),(21,3),(22,4)): paint("face",i,j,SHADE)
-for ex, ey in ((7,8),(16,8)):                                # pinprick pupils, both looking inward
-    x,y,w,h = north("face"); paint("face",ex,ey,PAL["eye"]); glow.putpixel((x+ex,y+ey), PAL["eye"]+(255,))
-tex.save(RES+"/textures/entity/vigil.png"); glow.save(RES+"/textures/entity/vigil_glowmask.png")
+tex.save(RES+"/textures/entity/vigil.png"); glow.save(RES+"/textures/entity/vigil_eyes.png")
 
 # shrink the head to about a player's (8 px in game, after the renderer's 0.82 scale)
 def shrink(p): return [p[0]*.625, 40+(p[1]-40)*.625, p[2]*.625]
@@ -210,7 +209,7 @@ def material(name, img, gimg):
     nt.links.new(t(gimg).outputs["Color"], bsdf.inputs["Emission Color"])
     bsdf.inputs["Emission Strength"].default_value = 1.6
     return m
-mat = material("vigil", RES+"/textures/entity/vigil.png", RES+"/textures/entity/vigil_glowmask.png")
+mat = material("vigil", RES+"/textures/entity/vigil.png", RES+"/textures/entity/vigil_eyes.png")
 objs = {}
 for b in bones.values():
     e = bpy.data.objects.new(b["name"], None); sc.collection.objects.link(e); objs[b["name"]] = e
