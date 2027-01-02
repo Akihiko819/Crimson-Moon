@@ -5,7 +5,6 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.GameRules;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
@@ -24,12 +23,6 @@ public class VigilCommand {
                 .executes(c -> breaking(c.getSource(), !VigilConfig.BREAK_BLOCKS.get()))
                 .then(Commands.literal("on").executes(c -> breaking(c.getSource(), true)))
                 .then(Commands.literal("off").executes(c -> breaking(c.getSource(), false))));
-        // /drenched blocks        -> flip it
-        // /drenched blocks on|off -> set it
-        root.then(Commands.literal("blocks")
-                .executes(c -> blocks(c.getSource(), !VigilConfig.BREAK_BLOCKS.get()))
-                .then(Commands.literal("on").executes(c -> blocks(c.getSource(), true)))
-                .then(Commands.literal("off").executes(c -> blocks(c.getSource(), false))));
         event.getDispatcher().register(root);
     }
 
@@ -37,16 +30,6 @@ public class VigilCommand {
         VigilConfig.BREAK_BLOCKS.set(on);
         VigilConfig.BREAK_BLOCKS.save();  // remembered after restarting
         source.sendSuccess(() -> Component.literal("Block breaking is now " + (on ? "ON" : "OFF")), true);
-        return 1;
-    }
-
-    private static int blocks(CommandSourceStack source, boolean on) {
-        VigilConfig.BREAK_BLOCKS.set(on);
-        VigilConfig.BREAK_BLOCKS.save();  // remembered after a restart
-        boolean griefing = source.getLevel().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
-        String text = !on ? "Block breaking: OFF" : griefing ? "Block breaking: ON"
-                : "Block breaking: ON, but also run /gamerule mobGriefing true";
-        source.sendSuccess(() -> Component.literal(text), false);
         return 1;
     }
 
