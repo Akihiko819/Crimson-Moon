@@ -18,7 +18,19 @@ public class VigilCommand {
         for (String action : new String[]{"status", "reset", "skip", "clear", "watch", "window", "scare", "hunt"}) {
             root.then(Commands.literal(action).executes(c -> run(c.getSource(), action)));
         }
+        // /drenched breakblocks [on|off]  (no argument flips it)
+        root.then(Commands.literal("breakblocks")
+                .executes(c -> breaking(c.getSource(), !VigilConfig.BREAK_BLOCKS.get()))
+                .then(Commands.literal("on").executes(c -> breaking(c.getSource(), true)))
+                .then(Commands.literal("off").executes(c -> breaking(c.getSource(), false))));
         event.getDispatcher().register(root);
+    }
+
+    private static int breaking(CommandSourceStack source, boolean on) {
+        VigilConfig.BREAK_BLOCKS.set(on);
+        VigilConfig.BREAK_BLOCKS.save();  // remembered after restarting
+        source.sendSuccess(() -> Component.literal("Block breaking is now " + (on ? "ON" : "OFF")), true);
+        return 1;
     }
 
     private static int run(CommandSourceStack source, String action) throws com.mojang.brigadier.exceptions.CommandSyntaxException {

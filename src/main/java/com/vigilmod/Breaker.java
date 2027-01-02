@@ -68,7 +68,10 @@ final class Breaker {
     void tick(Vec3 goal, boolean trapped) {
         smashVehicles(mob);
         Level level = mob.level();
-        if (!VigilConfig.BREAK_BLOCKS.get() || !ForgeEventFactory.getMobGriefingEvent(level, mob)) return;
+        if (!VigilConfig.BREAK_BLOCKS.get() || !ForgeEventFactory.getMobGriefingEvent(level, mob)) {
+            stop();  // switched off mid-swing: clear the cracks
+            return;
+        }
         if (target == null) {
             if (mob.tickCount % 5 != 0 || !(trapped || mob.horizontalCollision)) return;
             target = find(goal, trapped);
