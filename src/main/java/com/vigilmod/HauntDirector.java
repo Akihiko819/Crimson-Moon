@@ -94,6 +94,7 @@ public class HauntDirector {
             case SCARE -> center(findSpot(p, 2, 4, true));
             case HUNT -> center(findSpot(p, 12, 22, true));
             case WINDOW -> findWindow(p);
+            case IDLE -> center(findSpot(p, 6, 10, false));
         };
         if (pos == null) return false;
         VigilEntity vigil = VigilMod.VIGIL.get().create(level);
