@@ -139,6 +139,18 @@ public class HauntDirector {
         return true;
     }
 
+    /** A floor "distance" blocks out from the middle of a pane, up to two blocks lower than it. */
+    private static Vec3 standBack(ServerLevel level, BlockPos glass, Direction dir, double distance) {
+        BlockPos column = glass.relative(dir, (int) Math.floor(distance + 0.5));
+        for (int down = 0; down <= 2; down++) {
+            if (standable(level, column.below(down))) {
+                return new Vec3(glass.getX() + 0.5 + dir.getStepX() * distance, column.getY() - down,
+                        glass.getZ() + 0.5 + dir.getStepZ() * distance);
+            }
+        }
+        return null;
+    }
+
     /** A spot just outside a window of the room the player is in. */
     private static Vec3 findWindow(ServerPlayer p) {
         ServerLevel level = p.serverLevel();
@@ -151,15 +163,11 @@ public class HauntDirector {
             for (Direction dir : Direction.Plane.HORIZONTAL) {
                 BlockPos out = glass.relative(dir);
                 if (out.distSqr(origin) <= glass.distSqr(origin) || !(level.canSeeSky(out) || level.canSeeSky(glass.relative(dir, 3)))) continue;
-                BlockPos stand = glass.relative(dir, 2);
-                for (int down = 0; down <= 2; down++) {
-                    BlockPos floor = stand.below(down);
-                    if (standable(level, floor)) {
-                        spots.add(Vec3.atBottomCenterOf(floor)
-                                .add(dir.getStepX() * -0.4, 0, dir.getStepZ() * -0.4));
-                        break;
-                    }
-                }
+                // stand just far enough back that the knocking hand meets the pane (the arm reaches about 2.2 blocks)
+                double reach = block instanceof IronBarsBlock ? 2.2 : 2.65;
+                Vec3 spot = standBack(level, glass, dir, reach);
+                if (spot == null) spot = standBack(level, glass, dir, 1.6);  // tight space: crowd the window
+                if (spot != null) spots.add(spot);
             }
         }
         return spots.isEmpty() ? null : spots.get(p.getRandom().nextInt(spots.size()));

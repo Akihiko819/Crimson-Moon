@@ -52,7 +52,7 @@ public class VigilEntity extends Monster implements GeoEntity {
     private final Breaker breaker = new Breaker(this);
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private UUID victim;
-    private int age, seen, attackDelay, lost, stuck, leaving = -1;
+    private int age, seen, attackDelay, lost, stuck, sprinting, leaving = -1;
 
     public VigilEntity(EntityType<? extends VigilEntity> type, Level level) {
         super(type, level);
@@ -237,7 +237,10 @@ public class VigilEntity extends Monster implements GeoEntity {
             // no route up to them: press toward them anyway, and climb whatever is in the way
             if (!path) getMoveControl().setWantedPosition(p.getX(), p.getY(), p.getZ(), 1.2);
         }
-        entityData.set(RUNNING, getDeltaMovement().horizontalDistanceSqr() > 0.0004);
+        // stay in the run through brief stumbles, or the legs keep snapping back to a standing pose
+        if (getDeltaMovement().horizontalDistanceSqr() > 0.0009) sprinting = 10;
+        else if (sprinting > 0) sprinting--;
+        entityData.set(RUNNING, sprinting > 0);
         entityData.set(CRAWLING, !level().getBlockState(blockPosition().above(2)).getCollisionShape(level(), blockPosition().above(2)).isEmpty());
 
         entityData.set(CLIMBING, horizontalCollision && p.getY() > getY() - 0.5);
@@ -253,8 +256,6 @@ public class VigilEntity extends Monster implements GeoEntity {
             triggerAnim("action", "attack");
             playSound(VigilMod.ATTACK.get(), 1.5F, 1.0F);
         }
-
-        if (dist < 24 && age % (dist < 10 ? 14 : 28) == 0) p.playNotifySound(VigilMod.HEARTBEAT.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
 
         // cut off: reappear behind the player, but never while in plain view
         if (stuck > 240 && !Sight.looking(p, headPos(), 0.5)) {
@@ -291,7 +292,7 @@ public class VigilEntity extends Monster implements GeoEntity {
 
     @Override
     protected SoundEvent getAmbientSound() {
-        return mode() == Mode.HUNT ? VigilMod.CLICK.get() : null;
+        return null;  // its hunting shrieks are timed in hunt()
     }
 
     @Override public int getAmbientSoundInterval() { return 60; }

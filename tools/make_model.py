@@ -149,7 +149,34 @@ def gait(length, lean, leg, arm, bob, extra=0):
         arm_r=[cyc([(arm[0]-arm[1],0,9),(arm[0],0,9),(arm[0]+arm[1],0,9),(arm[0],0,9)])],
         fore_l=[still(-25,0,0)], fore_r=[still(-25,0,0)])
 anims["walk"]  = gait(1.6, 14, 24, (-6,16), .8)
-anims["chase"] = gait(0.6, 38, 45, (-70,30), 2.5, 24)
+def sprint(length=0.56, steps=16):
+    """A loping all-out run, sampled from curves so nothing snaps between a few poses."""
+    times = [length*i/steps for i in range(steps+1)]
+    def track(kind, fn): return kind(*[(t, fn(2*math.pi*t/length)) for t in times])
+    sin, cos = math.sin, math.cos
+    def leg(w): return (-14-50*cos(w), 0, 0)                                   # forward at w=0, driving back at w=pi
+    def knee(w): return (14+95*max(0,-sin(w))**1.3+18*max(0,sin(w)), 0, 0)      # folds up while swinging through
+    def foot(w): return (-14*cos(w)+16*max(0,-sin(w)), 0, 0)
+    half = math.pi
+    tr = {
+        "root":  [track(Pn, lambda w: (0, 2.6*abs(sin(w))-1.4, 0))],
+        "hips":  [track(R, lambda w: (0, 7*cos(w), 3*sin(w)))],
+        "torso": [track(R, lambda w: (28+6*cos(2*w), 5*cos(w), -2*sin(w)))],
+        "chest": [track(R, lambda w: (20+7*cos(2*w-1), -16*cos(w), 0))],           # shoulders twist against the hips
+        "neck":  [track(R, lambda w: (-24-6*cos(2*w-.6), 5*cos(w), 0))],
+        "head":  [track(R, lambda w: (-22-5*cos(2*w-1.2), 5*cos(w), 9*sin(w-.8)))],  # lolls as it runs
+        "jaw":   [track(R, lambda w: (24+10*cos(2*w-1.5), 0, 0))],
+    }
+    for side, off, out in (("l",0,-1), ("r",half,1)):
+        tr["leg_"+side]  = [track(R, lambda w, o=off: leg(w+o))]
+        tr["shin_"+side] = [track(R, lambda w, o=off: knee(w+o))]
+        tr["foot_"+side] = [track(R, lambda w, o=off: foot(w+o))]
+        # arms swing opposite the leg on the same side, clawing out in front
+        tr["arm_"+side]  = [track(R, lambda w, o=off, s=out: (-52+62*cos(w+o), 0, s*(14+8*sin(w+o))))]
+        tr["fore_"+side] = [track(R, lambda w, o=off: (-38-34*max(0,-cos(w+o-.5)), 0, 0))]
+        tr["hand_"+side] = [track(R, lambda w, o=off: (-10+30*sin(w+o-1.1), 0, 0))]  # wrists trail behind
+    return a(length, True, **tr)
+anims["chase"] = sprint()
 anims["crawl"] = a(0.8, True,
     root=[Pn((0,(0,-9,0)))], torso=[R((0,(84,5,0)),(0.4,(84,-5,0)),(0.8,(84,5,0)))],
     neck=[still(-30,0,0)], head=[R((0,(-50,0,10)),(0.4,(-50,0,-10)),(0.8,(-50,0,10)))], jaw=[still(20,0,0)],
@@ -182,7 +209,7 @@ anims["scream"] = a(1.2, False,
     fore_l=[still(-35,0,0)], fore_r=[still(-35,0,0)])
 
 # arch the body forward: lean the hips, bend the spine, then lift the head so it still looks at you
-HUNCH = {"idle":(14,32,-24,-34), "walk":(10,32,-22,-30), "chase":(2,26,-16,-16), "attack":(10,24,-18,-20), "scream":(6,22,-12,-14)}
+HUNCH = {"idle":(14,32,-24,-34), "walk":(10,32,-22,-30), "attack":(10,24,-18,-20), "scream":(6,22,-12,-14)}
 for name, (lean, bend, neck, arms) in HUNCH.items():
     tr = anims[name]["tracks"]
     def offset(bone_name, dx):
@@ -294,6 +321,11 @@ for i,n in enumerate(("idle","peek","chase","scream","crawl","climb","attack")):
 pose("scream",.6); look((.5,-3.6,2.7), (0,0,2.6), 70); render("art/face.png", 440, 600)
 sheet.paste(Image.open("art/face.png").convert("RGB"), (1320,600))
 sheet.save("art/preview_sheet.png")
+strip = Image.new("RGB", (1760,500))
+for i in range(4):
+    pose("chase", .56*i/4); look((-9,-3.5,2.4), (0,-.1,1.6), 62); render("art/run.png", 440, 500)
+    strip.paste(Image.open("art/run.png").convert("RGB"), (440*i,0))
+strip.save("art/run_cycle.png")
 pose("idle",3.0); look((8,-2.5,2.2), (0,-.2,1.8), 62); render("art/side.png", 440, 600)
 pose("scream", .6)
 bpy.context.view_layer.update()
