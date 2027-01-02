@@ -12,5 +12,12 @@
  "subtitles.vigil.hurt": "The Drenched screeches",
  "subtitles.vigil.vanish": "Something leaves",
  "subtitles.vigil.heartbeat": "Your heart pounds",
- "subtitles.vigil.omen": "Dread settles in"
+ "subtitles.vigil.omen": "Dread settles in",
+ "subtitles.vigil.music_chase": "Frantic music",
+ "subtitles.vigil.music_stalk": "A music box plays",
+ "subtitles.vigil.voice_see": "\"I see you\"",
+ "subtitles.vigil.voice_letin": "\"Let me in\"",
+ "subtitles.vigil.voice_behind": "\"Behind you\"",
+ "subtitles.vigil.voice_run": "\"Run\"",
+ "subtitles.vigil.voice_found": "\"Found you\""
 }

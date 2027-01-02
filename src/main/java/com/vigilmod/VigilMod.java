@@ -53,6 +53,14 @@ public class VigilMod {
     public static final RegistryObject<SoundEvent> HEARTBEAT = sound("heartbeat");
     public static final RegistryObject<SoundEvent> OMEN = sound("omen");
 
+    public static final RegistryObject<SoundEvent> MUSIC_CHASE = sound("music_chase");
+    public static final RegistryObject<SoundEvent> MUSIC_STALK = sound("music_stalk");
+    public static final RegistryObject<SoundEvent> VOICE_SEE = sound("voice_see");
+    public static final RegistryObject<SoundEvent> VOICE_LETIN = sound("voice_letin");
+    public static final RegistryObject<SoundEvent> VOICE_BEHIND = sound("voice_behind");
+    public static final RegistryObject<SoundEvent> VOICE_RUN = sound("voice_run");
+    public static final RegistryObject<SoundEvent> VOICE_FOUND = sound("voice_found");
+
     public static final SimpleChannel NETWORK = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ID, "main"), () -> "1", "1"::equals, "1"::equals);
 

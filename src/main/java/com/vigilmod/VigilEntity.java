@@ -10,6 +10,9 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.protocol.game.ClientboundStopSoundPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
@@ -99,6 +102,23 @@ public class VigilEntity extends Monster implements GeoEntity {
         victim = player.getUUID();
         age = 0;
         face(player);
+        if (mode == Mode.WATCH || mode == Mode.WINDOW) {
+            player.playNotifySound(VigilMod.MUSIC_STALK.get(), SoundSource.HOSTILE, 0.7F, 1.0F);
+        }
+    }
+
+    /** Smoke and a hiss as it boils away. */
+    private void vaporize() {
+        playSound(VigilMod.VANISH.get(), 1.8F, 1.0F);
+        if (level() instanceof ServerLevel server) {
+            server.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1.3, getZ(), 60, 0.3, 0.9, 0.3, 0.02);
+        }
+    }
+
+    private void stopMusic() {
+        if (mode() != Mode.HUNT || victim == null || level().getServer() == null) return;
+        ServerPlayer p = level().getServer().getPlayerList().getPlayer(victim);
+        if (p != null) p.connection.send(new ClientboundStopSoundPacket(VigilMod.MUSIC_CHASE.get().getLocation(), SoundSource.HOSTILE));
     }
 
     /** Spawn eggs and /summon: it just stands and stares until someone in survival hits it. */
@@ -135,12 +155,16 @@ public class VigilEntity extends Monster implements GeoEntity {
         leaving = 6;
         breaker.stop();
         entityData.set(CLIMBING, false);
-        playSound(VigilMod.VANISH.get(), 0.8F, 1.0F);
+        vaporize();
+        stopMusic();
     }
 
     @Override
     public void remove(Entity.RemovalReason reason) {
-        if (!level().isClientSide) breaker.stop();  // don't leave crack marks behind
+        if (!level().isClientSide) {
+            breaker.stop();
+            stopMusic();
+        }  // don't leave crack marks behind
         super.remove(reason);
     }
 
@@ -154,7 +178,10 @@ public class VigilEntity extends Monster implements GeoEntity {
         }
         if (mode() == Mode.IDLE) {
             Player near = level().getNearestPlayer(this, 24);
-            if (near != null) face(near);
+            if (near != null) {
+                face(near);
+                if (tickCount % 200 == 60) playSound(VigilMod.VOICE_SEE.get(), 1.0F, 1.0F);
+            }
             return;
         }
         ServerPlayer p = victimPlayer();
@@ -171,12 +198,14 @@ public class VigilEntity extends Monster implements GeoEntity {
 
     private void watch(ServerPlayer p, int lookLimit, int lifetime, double tooClose) {
         face(p);
+        if (age % 400 == 80) playSound(VigilMod.VOICE_SEE.get(), 3.5F, 1.0F);  // carries across the distance
         if (Sight.looking(p, headPos(), 0.96)) seen++;
         if (seen > lookLimit || age > lifetime || distanceTo(p) < tooClose) leave();
     }
 
     private void window(ServerPlayer p) {
         face(p);
+        if (age % 240 == 50) playSound(VigilMod.VOICE_LETIN.get(), 1.6F, 1.0F);
         if (age % 70 == 20) playSound(VigilMod.TAP.get(), 1.4F, 0.9F + random.nextFloat() * 0.2F);
         if (Sight.looking(p, headPos(), 0.9)) {
             if (seen++ == 0) playSound(VigilMod.GIGGLE.get(), 1.2F, 1.0F);
@@ -187,6 +216,7 @@ public class VigilEntity extends Monster implements GeoEntity {
     private void scare(ServerPlayer p) {
         face(p);
         if (seen == 0) {
+            if (age == 3) playSound(VigilMod.VOICE_BEHIND.get(), 1.0F, 1.0F);
             if (age % 60 == 1) playSound(VigilMod.BREATH.get(), 1.0F, 1.0F);
             if ((age > 5 && Sight.looking(p, headPos(), 0.75)) || age > 120) {
                 seen = age;
@@ -195,6 +225,7 @@ public class VigilEntity extends Monster implements GeoEntity {
                 p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100, 0, false, false));
             }
         } else if (age > seen + 22) {
+            vaporize();
             discard();
         }
     }
@@ -207,6 +238,9 @@ public class VigilEntity extends Monster implements GeoEntity {
             playSound(VigilMod.SCREAM.get(), 4.0F, 1.0F);
         }
         if (age < 30) { face(p); return; }  // scream wind-up gives a head start
+        if ((age - 30) % 240 == 0) p.playNotifySound(VigilMod.MUSIC_CHASE.get(), SoundSource.HOSTILE, 0.8F, 1.0F);
+        if (age == 40) playSound(VigilMod.VOICE_RUN.get(), 3.0F, 1.0F);
+        if (age % 220 == 200) playSound(VigilMod.VOICE_FOUND.get(), 2.0F, 1.0F);
 
         double dist = distanceTo(p);
         if (age % 8 == 0) {
