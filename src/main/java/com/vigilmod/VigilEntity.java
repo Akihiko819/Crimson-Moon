@@ -11,7 +11,6 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.protocol.game.ClientboundStopSoundPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -102,9 +101,6 @@ public class VigilEntity extends Monster implements GeoEntity {
         victim = player.getUUID();
         age = 0;
         face(player);
-        if (mode == Mode.WATCH || mode == Mode.WINDOW) {
-            player.playNotifySound(VigilMod.MUSIC_STALK.get(), SoundSource.HOSTILE, 0.7F, 1.0F);
-        }
     }
 
     /** Smoke and a hiss as it boils away. */
@@ -113,12 +109,6 @@ public class VigilEntity extends Monster implements GeoEntity {
         if (level() instanceof ServerLevel server) {
             server.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1.3, getZ(), 60, 0.3, 0.9, 0.3, 0.02);
         }
-    }
-
-    private void stopMusic() {
-        if (mode() != Mode.HUNT || victim == null || level().getServer() == null) return;
-        ServerPlayer p = level().getServer().getPlayerList().getPlayer(victim);
-        if (p != null) p.connection.send(new ClientboundStopSoundPacket(VigilMod.MUSIC_CHASE.get().getLocation(), SoundSource.HOSTILE));
     }
 
     /** Spawn eggs and /summon: it just stands and stares until someone in survival hits it. */
@@ -156,15 +146,13 @@ public class VigilEntity extends Monster implements GeoEntity {
         breaker.stop();
         entityData.set(CLIMBING, false);
         vaporize();
-        stopMusic();
     }
 
     @Override
     public void remove(Entity.RemovalReason reason) {
         if (!level().isClientSide) {
-            breaker.stop();
-            stopMusic();
-        }  // don't leave crack marks behind
+            breaker.stop();  // don't leave crack marks behind
+        }
         super.remove(reason);
     }
 
@@ -205,12 +193,13 @@ public class VigilEntity extends Monster implements GeoEntity {
 
     private void window(ServerPlayer p) {
         face(p);
-        if (age % 240 == 50) playSound(VigilMod.VOICE_LETIN.get(), 1.6F, 1.0F);
-        if (age % 70 == 20) playSound(VigilMod.TAP.get(), 1.4F, 0.9F + random.nextFloat() * 0.2F);
-        if (Sight.looking(p, headPos(), 0.9)) {
-            if (seen++ == 0) playSound(VigilMod.GIGGLE.get(), 1.2F, 1.0F);
+        if (age % 50 == 20) {  // raps on the pane, in time with the animation
+            triggerAnim("action", "tap");
+            playSound(VigilMod.TAP.get(), 2.0F, 0.95F + random.nextFloat() * 0.1F);
         }
-        if (seen > 35 || age > 600 || distanceTo(p) < 1.2) leave();
+        if (age % 160 == 100) playSound(VigilMod.GIGGLE.get(), 1.8F, 1.0F);
+        if (Sight.looking(p, headPos(), 0.9) && seen++ == 0) playSound(VigilMod.GIGGLE.get(), 1.8F, 1.0F);
+        if (seen > 120 || age > 600 || distanceTo(p) < 1.2) leave();  // about six seconds of staring
     }
 
     private void scare(ServerPlayer p) {
@@ -238,9 +227,7 @@ public class VigilEntity extends Monster implements GeoEntity {
             playSound(VigilMod.SCREAM.get(), 4.0F, 1.0F);
         }
         if (age < 30) { face(p); return; }  // scream wind-up gives a head start
-        if ((age - 30) % 240 == 0) p.playNotifySound(VigilMod.MUSIC_CHASE.get(), SoundSource.HOSTILE, 0.8F, 1.0F);
-        if (age == 40) playSound(VigilMod.VOICE_RUN.get(), 3.0F, 1.0F);
-        if (age % 220 == 200) playSound(VigilMod.VOICE_FOUND.get(), 2.0F, 1.0F);
+        if (age % 70 == 69) playSound(VigilMod.SHRIEK.get(), 3.0F, 0.9F + random.nextFloat() * 0.2F);
 
         double dist = distanceTo(p);
         if (age % 8 == 0) {
@@ -332,6 +319,7 @@ public class VigilEntity extends Monster implements GeoEntity {
             return state.setAndContinue(state.isMoving() ? walk : idle);
         }));
         controllers.add(new AnimationController<>(this, "action", 2, state -> PlayState.STOP)
+                .triggerableAnim("tap", RawAnimation.begin().thenPlay("animation.vigil.tap"))
                 .triggerableAnim("attack", RawAnimation.begin().thenPlay("animation.vigil.attack"))
                 .triggerableAnim("scream", RawAnimation.begin().thenPlay("animation.vigil.scream")));
     }

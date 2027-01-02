@@ -3,9 +3,9 @@
  "item.vigil.drenched_spawn_egg": "The Drenched Spawn Egg",
  "subtitles.vigil.breath": "Something breathes",
  "subtitles.vigil.click": "Wet clicking",
- "subtitles.vigil.tap": "Nails on glass",
+ "subtitles.vigil.tap": "Knocking on glass",
  "subtitles.vigil.step": "Bony footsteps",
- "subtitles.vigil.giggle": "Low laughter",
+ "subtitles.vigil.giggle": "It laughs",
  "subtitles.vigil.jumpscare": "SHRIEK",
  "subtitles.vigil.scream": "The Drenched screams",
  "subtitles.vigil.attack": "The Drenched lunges",
@@ -13,11 +13,7 @@
  "subtitles.vigil.vanish": "Something leaves",
  "subtitles.vigil.heartbeat": "Your heart pounds",
  "subtitles.vigil.omen": "Dread settles in",
- "subtitles.vigil.music_chase": "Frantic music",
- "subtitles.vigil.music_stalk": "A music box plays",
+ "subtitles.vigil.shriek": "Something shrieks",
  "subtitles.vigil.voice_see": "\"I see you\"",
- "subtitles.vigil.voice_letin": "\"Let me in\"",
- "subtitles.vigil.voice_behind": "\"Behind you\"",
- "subtitles.vigil.voice_run": "\"Run\"",
- "subtitles.vigil.voice_found": "\"Found you\""
+ "subtitles.vigil.voice_behind": "\"Behind you\""
 }

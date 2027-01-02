@@ -34,7 +34,9 @@
  "giggle": {
   "subtitle": "subtitles.vigil.giggle",
   "sounds": [
-   "vigil:giggle"
+   "vigil:giggle1",
+   "vigil:giggle2",
+   "vigil:giggle3"
   ]
  },
  "jumpscare": {
@@ -79,22 +81,13 @@
    "vigil:omen"
   ]
  },
- "music_chase": {
-  "subtitle": "subtitles.vigil.music_chase",
+ "shriek": {
+  "subtitle": "subtitles.vigil.shriek",
   "sounds": [
-   {
-    "name": "vigil:music_chase",
-    "stream": true
-   }
-  ]
- },
- "music_stalk": {
-  "subtitle": "subtitles.vigil.music_stalk",
-  "sounds": [
-   {
-    "name": "vigil:music_stalk",
-    "stream": true
-   }
+   "vigil:shriek1",
+   "vigil:shriek2",
+   "vigil:shriek3",
+   "vigil:shriek4"
   ]
  },
  "voice_see": {
@@ -103,28 +96,10 @@
    "vigil:voice_see"
   ]
  },
- "voice_letin": {
-  "subtitle": "subtitles.vigil.voice_letin",
-  "sounds": [
-   "vigil:voice_letin"
-  ]
- },
  "voice_behind": {
   "subtitle": "subtitles.vigil.voice_behind",
   "sounds": [
    "vigil:voice_behind"
-  ]
- },
- "voice_run": {
-  "subtitle": "subtitles.vigil.voice_run",
-  "sounds": [
-   "vigil:voice_run"
-  ]
- },
- "voice_found": {
-  "subtitle": "subtitles.vigil.voice_found",
-  "sounds": [
-   "vigil:voice_found"
   ]
  }
 }
