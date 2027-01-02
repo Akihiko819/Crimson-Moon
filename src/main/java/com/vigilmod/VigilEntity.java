@@ -117,7 +117,7 @@ public class VigilEntity extends Monster implements GeoEntity {
     }
 
     private Vec3 headPos() {
-        return position().add(0, mode() == Mode.WINDOW ? 1.7 : 2.35, 0);
+        return position().add(0, mode() == Mode.WINDOW ? 1.7 : 2.15, 0);
     }
 
     private ServerPlayer victimPlayer() {

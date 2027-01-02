@@ -26,16 +26,21 @@ for s, n in ((1,"l"), (-1,"r")):
     cube("shin_"+n, (x-2,6,-2), (4,6,4)); cube("shin_"+n, (x-2,4,-2), (1,2,1), "wet"); cube("shin_"+n, (x+1,3,1), (1,3,1), "wet")
     bone("foot_"+n, "shin_"+n, (x,1,0)); cube("foot_"+n, (x-2,0,-4), (4,2,6), "skin")
 bone("torso", "hips", (0,24,0))
-cube("torso", (-5,24,-2), (10,10,5)); cube("torso", (-6,34,-3), (12,6,7))
+cube("torso", (-5,24,-2), (10,10,5))
+bone("chest", "torso", (0,31,1)); cube("chest", (-6,33,-3), (12,7,7)); cube("chest", (-4,34,3), (8,5,2))
 for x, ln in ((-5,7),(-2,11),(1,5),(4,9)): cube("torso", (x,34-ln,-3), (1,ln,1), "wet")
 for s, n in ((1,"l"), (-1,"r")):
     x = 7*s
-    bone("arm_"+n, "torso", (x,39,1)); cube("arm_"+n, (x-2,28,-1), (4,13,4))
+    bone("arm_"+n, "chest", (x,39,1)); cube("arm_"+n, (x-2,28,-1), (4,13,4))
     bone("fore_"+n, "arm_"+n, (x,28,1)); cube("fore_"+n, (x-1,14,0), (2,14,2), "skin"); cube("fore_"+n, (x-2,23,-1), (4,5,4))
     bone("hand_"+n, "fore_"+n, (x,14,1)); cube("hand_"+n, (x-2,11,0), (4,3,2), "skin")
-    for i, ln in zip((-2,-.75,.5,1.75), (7,9,10,7)):
-        cube("hand_"+n, (x+i-.1,11-ln,.5), (.9,ln,1), "skin"); cube("hand_"+n, (x+i,9-ln,.6), (.7,2,.7), "claw")
-bone("neck", "torso", (0,39,1)); cube("neck", (-2,39,-1), (4,4,3), "skin")
+    for i, k in zip((-2,-.75,.5,1.75), (.85,1,1.1,.9)):
+        py, pz = 11.3, 1.0
+        for seg, (ln, ang, kind) in enumerate(((4.4,-52,"skin"), (4.0,-10,"skin"), (3.2,42,"skin"), (2.2,92,"claw"))):
+            ln *= k; t = (1.05,.95,.85,.6)[seg]; x = x_mid = 7*s + i + .45 + i*.12*seg
+            cube("hand_"+n, (x-t/2,py-ln-.15,pz-t/2), (t,ln+.3,t), kind, rot=[ang,0,0], pivot=[x,py,pz])
+            py -= ln*math.cos(math.radians(ang)); pz += ln*math.sin(math.radians(ang))
+bone("neck", "chest", (0,39,1)); cube("neck", (-2,39,-1), (4,4,3), "skin")
 
 bone("head", "neck", (0,45,1))
 bone("jaw", "head", (0,46,3))
@@ -172,6 +177,16 @@ anims["scream"] = a(1.2, False,
     arm_l=[R((0,(0,0,0)),(0.2,(-20,0,-58)),(1.2,(-20,0,-58)))], arm_r=[R((0,(0,0,0)),(0.2,(-20,0,58)),(1.2,(-20,0,58)))],
     fore_l=[still(-35,0,0)], fore_r=[still(-35,0,0)])
 
+# arch the body forward: lean the hips, bend the spine, then lift the head so it still looks at you
+HUNCH = {"idle":(14,32,-24,-34), "walk":(10,32,-22,-30), "chase":(2,26,-16,-16), "attack":(10,24,-18,-20), "scream":(6,22,-12,-14)}
+for name, (lean, bend, neck, arms) in HUNCH.items():
+    tr = anims[name]["tracks"]
+    def offset(bone_name, dx):
+        old = tr.get(bone_name) or [still(0,0,0)]
+        tr[bone_name] = [(c, {t:[v[0]+dx,v[1],v[2]] for t,v in keys.items()}) if c=="rotation" else (c,keys) for c,keys in old]
+    offset("torso", lean); offset("neck", neck); offset("arm_l", arms); offset("arm_r", arms)
+    tr["chest"] = [still(bend,0,0)]
+
 def num(v): return [round(x,3) for x in v]
 ga = {}
 for name, an in anims.items():
@@ -275,6 +290,7 @@ for i,n in enumerate(("idle","peek","chase","scream","crawl","climb","attack")):
 pose("scream",.6); look((.5,-3.6,2.7), (0,0,2.6), 70); render("art/face.png", 440, 600)
 sheet.paste(Image.open("art/face.png").convert("RGB"), (1320,600))
 sheet.save("art/preview_sheet.png")
+pose("idle",3.0); look((8,-2.5,2.2), (0,-.2,1.8), 62); render("art/side.png", 440, 600)
 pose("scream", .6)
 bpy.context.view_layer.update()
 hp = objs["head"].matrix_world.translation.copy()
